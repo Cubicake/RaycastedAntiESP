@@ -178,16 +178,6 @@ public abstract class AsyncEngine implements Engine {
             if (recordTimings) {
                 timings = new TickTimings(scheduledTick, scheduledNanos, currentTick, startNanos, threads, allPlayers.length);
             }
-            /*
-            Logger.debug("Tick #" + currentTick);
-            if (currentTick % 1200 == 0) {
-                Logger.debug("Printing player data");
-                for (PlayerData playerData : allPlayers) {
-                    Logger.debug("Player " + playerData.getPlayerUUID() + " location=" + playerData.ownLocation());
-                    Logger.debug("EntityView:" + playerData.entityView().getStringDataForDebugging());
-                    Logger.debug("PlayerView:" + playerData.playerView().getStringDataForDebugging());
-                }
-            }*/
 
             // If only one thread is configured, just use the current async thread to avoid the overhead of scheduling tasks and context switching.
             if (threads == 1) {
