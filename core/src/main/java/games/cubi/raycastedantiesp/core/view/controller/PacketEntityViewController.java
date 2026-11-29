@@ -8,7 +8,6 @@
 
 package games.cubi.raycastedantiesp.core.view.controller;
 
-import games.cubi.locatables.api.Locatable;
 import games.cubi.logs.Logger;
 import games.cubi.raycastedantiesp.core.config.raycast.EntityConfig;
 import games.cubi.raycastedantiesp.core.config.raycast.PlayerConfig;
@@ -124,9 +123,7 @@ public abstract class PacketEntityViewController<P> {
         RaycastConfig config = (isPlayer) ? playerConfig : entityConfig;
 
         if (config.enabled()) {
-            Locatable ownLocation = playerData.ownLocation();
-            boolean staleOwnLocation = ownLocation == null || ownLocation.world() == null || !ownLocation.world().equals(world);
-            double distanceSquared = staleOwnLocation ? Double.POSITIVE_INFINITY : ownLocation.distanceSquared(entity);
+            double distanceSquared = playerData.playerLocation().cameraDistanceSquared(world, entity);
             if (distanceSquared > config.hideOnSpawnDistanceSquared()) {
                 entity.setVisible(false);
                 entity.setClientVisible(false);
