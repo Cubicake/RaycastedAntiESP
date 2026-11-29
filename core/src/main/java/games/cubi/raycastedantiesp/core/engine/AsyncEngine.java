@@ -338,8 +338,8 @@ public abstract class AsyncEngine implements Engine {
 
             BlockView blockView = playerData.blockView();
 
-            Locatable playerLocation = playerData.ownLocation();
-            if (playerLocation == null || playerLocation.world() == null) {
+            Locatable playerLocation = playerData.playerLocation().cameraLocation();
+            if (playerLocation == null) {
                 timings.incrementNullLocationSkippedPlayers();
                 continue;
             }
