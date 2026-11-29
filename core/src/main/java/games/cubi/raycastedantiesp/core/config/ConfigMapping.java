@@ -26,6 +26,7 @@ final class ConfigMapping {
     private static final String HEADER = "An explanation of this configuration file and what all the options do can be found at https://raycastedantiesp.cubi.games/config/";
     private static final String LEGACY_HEADER = "An explanation of this configuration file and what the options do can be found at https://raycastedantiesp.cubi.games/config/";
     private static final Constructor<CubiKey> CUBI_KEY_CONSTRUCTOR = cubiKeyConstructor();
+    private static final ObjectMapper.Factory MAPPER = createMapper();
     private static final ConfigurationOptions OPTIONS = createOptions();
 
     private ConfigMapping() {
@@ -33,6 +34,10 @@ final class ConfigMapping {
 
     static ConfigurationOptions options() {
         return OPTIONS;
+    }
+
+    static ObjectMapper<?> mapper(Class<?> type) throws SerializationException {
+        return MAPPER.get(type);
     }
 
     static boolean removeDuplicateHeader(CommentedConfigurationNode node) {
@@ -55,8 +60,8 @@ final class ConfigMapping {
         return true;
     }
 
-    private static ConfigurationOptions createOptions() {
-        ObjectMapper.Factory mapper = ObjectMapper.factoryBuilder()
+    private static ObjectMapper.Factory createMapper() {
+        return ObjectMapper.factoryBuilder()
                 .defaultNamingScheme(NamingSchemes.LOWER_CASE_DASHED)
                 .addProcessor(ListEntryComments.class, (annotation, type) -> {
                     Map<String, String> comments = new HashMap<>();
@@ -84,7 +89,9 @@ final class ConfigMapping {
                     }
                 })
                 .build();
+    }
 
+    private static ConfigurationOptions createOptions() {
         TypeSerializer<String> stringSerializer = strictScalarSerializer(
                 String.class,
                 "a string",
@@ -115,7 +122,7 @@ final class ConfigMapping {
                 .registerExact(CubiKey.class, cubiKeySerializer())
                 .registerExact(EngineMode.class, enumSerializer(EngineMode::fromString, EngineMode::getName))
                 .registerExact(BlockProcessorMode.class, enumSerializer(BlockProcessorMode::fromString, BlockProcessorMode::getName))
-                .registerAnnotatedObjects(mapper)
+                .registerAnnotatedObjects(MAPPER)
                 .build();
 
         return ConfigurationOptions.defaults()
