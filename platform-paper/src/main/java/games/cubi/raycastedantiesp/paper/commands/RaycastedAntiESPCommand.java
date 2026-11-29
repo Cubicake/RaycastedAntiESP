@@ -178,8 +178,7 @@ public class RaycastedAntiESPCommand {
                 int raycastDistance = overrideRaycastDistance.orElse(DEFAULT_RAYCAST_DISTANCE);
                 Locatable[] locatables = new Locatable[BENCHMARK_CORPUS_SIZE];
                 PlayerData playerData = PlayerRegistry.get().getPlayerData(player.getUniqueId());
-                Locatable currentPlayerLocation = playerData.ownLocation();
-                Locatable playerLocatable = new MutableLocatableImpl(currentPlayerLocation.world(), currentPlayerLocation.x(), currentPlayerLocation.y(), currentPlayerLocation.z());
+                Locatable playerLocatable = playerData.playerLocation().cameraLocation();
                 MutableFloatingSpatial unitDirection = new MutableSpatialImpl(0, 0, 0);
                 SplittableRandom random = new SplittableRandom(BENCHMARK_SEED);
                 for (int i = 0; i < locatables.length; i++) {
