@@ -9,12 +9,13 @@
 package games.cubi.raycastedantiesp.core.config.engine;
 
 import games.cubi.raycastedantiesp.core.config.Config;
+import games.cubi.raycastedantiesp.core.config.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 @ConfigSerializable
 public record EngineConfig(
-        EngineMode mode,
+        @RestartRequired EngineMode mode,
         @Setting("async") AsyncEngineConfig asyncConfig
 ) implements Config {
     public static final EngineConfig DEFAULT = new EngineConfig(EngineMode.ASYNC, AsyncEngineConfig.DEFAULT);

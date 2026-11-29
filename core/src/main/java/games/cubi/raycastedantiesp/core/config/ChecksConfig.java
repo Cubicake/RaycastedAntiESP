@@ -31,10 +31,4 @@ public record ChecksConfig(
             SoundEffectsConfig.DEFAULT,
             ChunkSectionConfig.DEFAULT
     );
-
-    public boolean hasEnabledStatusChanges(ChecksConfig startup) {
-        return playerConfig.enabled() != startup.playerConfig.enabled()
-                || entityConfig.enabled() != startup.entityConfig.enabled()
-                || chunkSectionConfig.enabled() != startup.chunkSectionConfig.enabled();
-    }
 }

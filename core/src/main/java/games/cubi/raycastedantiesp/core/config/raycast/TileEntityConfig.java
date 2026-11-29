@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config.raycast;
 
+import games.cubi.raycastedantiesp.core.config.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
@@ -22,7 +23,8 @@ public record TileEntityConfig(
                 + "\"minecraft:chest\" matches every chest state.\n"
                 + "\"minecraft:chest[waterlogged=true]\" matches all waterlogged chests, regardless of facing or chest type.\n"
                 + "Omitted properties are wildcards. All specified properties must match. Specify every property to select one exact state.\n"
-                + "A block is excluded if any list entry matches. Changes require a server restart.")
+                + "A block is excluded if any list entry matches.")
+        @RestartRequired
         List<BlockSelector> excludedBlocks
 ) implements RaycastConfig {
     public static final TileEntityConfig DEFAULT = new TileEntityConfig(

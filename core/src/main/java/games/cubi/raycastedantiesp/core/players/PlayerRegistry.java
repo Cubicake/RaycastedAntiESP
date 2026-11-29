@@ -8,7 +8,9 @@
 
 package games.cubi.raycastedantiesp.core.players;
 
+import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.tracked.NettyEntity;
+import games.cubi.utils.ImplementationRegistry;
 import games.cubi.utils.VarHandler;
 
 import java.lang.invoke.VarHandle;
@@ -19,6 +21,40 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class PlayerRegistry {
+    public static final ImplementationRegistry<PlayerLocationSource> PLAYER_LOCATION_SOURCE_REGISTRY = new ImplementationRegistry<>();
+
+    private static final class LocationSourceHolder {
+        private static final PlayerLocationSource INSTANCE = fetch();
+
+        private static PlayerLocationSource fetch() {
+            PLAYER_LOCATION_SOURCE_REGISTRY.freeze();
+            return PLAYER_LOCATION_SOURCE_REGISTRY.getFrom(ConfigManager.get().getPlayerLocationSourceConfig().key());
+        }
+    }
+
+    static PlayerLocatable getLocationSourceFor(PlayerData playerData) {
+        return LocationSourceHolder.INSTANCE.getLocationSourceFor(playerData);
+    }
+
+    public static void selectLocationSource() {
+        LocationSourceHolder.INSTANCE.onSelect();
+    }
+
+    /**
+     * The supplier of the PlayerLocatable must keep it up-to-date. It can reference the PlayerLocatable in its own datastore, or it can use the PlayerRegistry and lookup via UUID.
+     */
+    public interface PlayerLocationSource {
+        /**
+         * Supplies the live location on the player registration thread, before the player is published in the registry.
+         * The returned location must be non-null and support concurrent reads of individual fields from the packet and engine threads.
+         */
+        PlayerLocatable getLocationSourceFor(PlayerData playerData);
+
+        /**
+         * onSelect will be called once at startup if this supplier is chosen. Do any necessary initialisation logic here.
+         */
+        void onSelect();
+    }
 
     @FunctionalInterface
     public interface SelfEntityCreator {

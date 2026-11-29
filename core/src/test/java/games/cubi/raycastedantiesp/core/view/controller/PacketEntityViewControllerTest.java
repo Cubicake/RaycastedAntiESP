@@ -8,7 +8,11 @@
 
 package games.cubi.raycastedantiesp.core.view.controller;
 
+import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
+import games.cubi.raycastedantiesp.core.players.PlayerLocatable;
+import games.cubi.raycastedantiesp.core.players.PlayerLocatableImpl;
+import games.cubi.raycastedantiesp.core.players.PlayerPose;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.core.tracked.NettyEntity;
 import games.cubi.raycastedantiesp.core.tracked.TrackedEntity;
@@ -16,12 +20,17 @@ import games.cubi.utils.Clearable;
 import games.cubi.raycastedantiesp.core.view.BlockView;
 import games.cubi.raycastedantiesp.core.view.EntityView;
 import games.cubi.raycastedantiesp.core.view.ViewRegistry;
+import games.cubi.utils.events.CubiKey;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,19 +39,47 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PacketEntityViewControllerTest {
     private static final TestController CONTROLLER = new TestController();
+    private static final UUID SOURCE_WORLD = UUID.randomUUID();
     private final List<UUID> registeredPlayers = new ArrayList<>();
 
     @BeforeAll
-    static void initialiseViews() {
+    static void initialiseViews(@TempDir Path configDirectory) throws IOException {
+        CubiKey sourceKey = CubiKey.from(PacketEntityViewControllerTest.class, "test-source");
+        Files.writeString(configDirectory.resolve("config.yml"), "location-source:\n  key: " + sourceKey + "\n");
+        ConfigManager.initialiseConfigManager(configDirectory).completeInitialLoad();
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(sourceKey, () -> new PlayerRegistry.PlayerLocationSource() {
+            @Override
+            public PlayerLocatable getLocationSourceFor(PlayerData playerData) {
+                PlayerLocatableImpl location = new PlayerLocatableImpl();
+                location.update(SOURCE_WORLD, 0, 0, 0, 0, 0, PlayerPose.STANDING, 1.62f);
+                return location;
+            }
+
+            @Override
+            public void onSelect() {}
+        });
+        PlayerRegistry.selectLocationSource();
         ViewRegistry.initialise(
                 ignored -> emptyBlockView(),
                 ignored -> entityView(false),
                 ignored -> entityView(true)
         );
+    }
+
+    @Test
+    void playerDataKeepsTheLocationFromTheConfiguredSource() {
+        UUID playerUUID = UUID.randomUUID();
+        registeredPlayers.add(playerUUID);
+        PlayerData playerData = PlayerRegistry.get().registerAndGetPlayer(playerUUID, 0, 1, TestEntity::createSelf);
+
+        PlayerLocatable location = playerData.playerLocation();
+        assertEquals(SOURCE_WORLD, location.world());
+        assertSame(location, playerData.playerLocation());
     }
 
     @AfterEach

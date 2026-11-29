@@ -8,7 +8,13 @@
 
 package games.cubi.raycastedantiesp.paper;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
+import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import games.cubi.raycastedantiesp.core.Core;
+import games.cubi.raycastedantiesp.core.config.ConfigManager;
+import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
+import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.commands.Attribution;
 import games.cubi.raycastedantiesp.paper.commands.AttributionBrigadier;
 import games.cubi.raycastedantiesp.paper.commands.RaycastedAntiESPCommandBrigadier;
@@ -23,7 +29,6 @@ import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsBlockViewContr
 import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsCommonViewController;
 import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsEntityViewController;
 import games.cubi.raycastedantiesp.paper.packets.PacketEventsPaperBlockInfoResolver;
-import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.paper.bStats.MetricsCollector;
 import games.cubi.logs.Logger;
 
@@ -50,6 +55,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
     private static MetricsCollector metricsCollector;
     private static RaycastedAntiESP instance;
     private static PaperLoggerAdapter loggerAdapter;
+    private PacketListenerCommon[] packetListeners;
 
     public static final boolean isFolia = getClass("io.papermc.paper.threadedregions.RegionizedServer") != null;
     //todo: should probably rethink this entire class structure at some point. Too many static fields/methods. Also, a lot of the classes no longer need a reference to the main plugin class since Logger has been abstracted out and config could be given its own getter if needed
@@ -70,6 +76,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
     @Override
     public void onLoad() {
         config = ConfigManager.initialiseConfigManager(getDataFolder().toPath());
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(PlayerLocationSourceConfig.DEFAULT.key(), () -> new BukkitPlayerLocationSource(this));
         Plugin packetEvents = Bukkit.getPluginManager().getPlugin("packetevents");
         if (packetEvents == null) {
             throw new IllegalStateException("PacketEvents is required but was not found.");
@@ -96,9 +103,12 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
         ViewRegistry.initialise(worldEpoch -> new PacketEventsBlockView(blockInfoResolver, trackAllBlocks, worldEpoch), PacketEventsEntityView::createEntityView, PacketEventsEntityView::createPlayerView);
         PacketEventsCommonViewController.initialise(new PaperPacketEventsCommonViewController(currentTickSupplier));
         packetEventsController = new PaperPacketEventsEntityViewController(currentTickSupplier);
-        // PaperPacketEventsEntityViewController must be constructed before PaperPacketEventsBlockViewController
-        // as the entity controller must run before the block controller
-        new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier);
+        PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier);
+        // The entity controller must see each packet before the block controller.
+        packetListeners = PacketEvents.getAPI().getEventManager().registerListeners(
+                packetEventsController.asAbstract(PacketListenerPriority.HIGHEST),
+                blockController.asAbstract(PacketListenerPriority.HIGHEST)
+        );
 
         engine = new PaperAsyncEngine(this, config, currentTickSupplier);
         UpdateChecker.checkForUpdates(this, Bukkit.getConsoleSender());
@@ -137,6 +147,10 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
 
     @Override
     public void onDisable() {
+        if (packetListeners != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListeners(packetListeners);
+            packetListeners = null;
+        }
         metricsCollector.shutdown();
         loggerAdapter.forceFlushToFileNow();
     }

@@ -11,25 +11,24 @@ package games.cubi.raycastedantiesp.paper;
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import games.cubi.logs.Logger;
+import games.cubi.raycastedantiesp.core.Core;
 import games.cubi.raycastedantiesp.core.entity.EntityBypassRegistry;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.engine.PaperAsyncEngine;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.paper.utils.PaperListener;
+import games.cubi.utils.events.CubiKey;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityRemoveEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.server.ServerLoadEvent;
 
 import java.util.function.IntSupplier;
+import java.util.logging.Level;
 
 import static games.cubi.raycastedantiesp.paper.UpdateChecker.checkForUpdates;
 
@@ -50,6 +49,20 @@ public class EventListener extends PaperListener {
             instance = new EventListener(plugin, engine, currentTickSupplier);
         }
         return instance;
+    }
+
+    @EventHandler
+    public void onServerLoad(ServerLoadEvent event) {
+        if (event.getType() != ServerLoadEvent.LoadType.STARTUP) {
+            return;
+        }
+        try {
+            Core.getInstance().lateInitialisationLogic();
+        } catch (Throwable failure) {
+            CubiKey sourceKey = ConfigManager.get().getPlayerLocationSourceConfig().key();
+            plugin.getLogger().log(Level.SEVERE, "Failed to select player location source '" + sourceKey + "'. Disabling RaycastedAntiESP.", failure);
+            plugin.getServer().getPluginManager().disablePlugin(plugin);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true) //Paper ignoreCancelled means "do not run this method if the event is cancelled", not "run even if cancelled"
@@ -78,29 +91,6 @@ public class EventListener extends PaperListener {
 
         boolean hasBypassPermission = player.hasPermission("raycastedantiesp.bypass");
         playerData.setBypassPermission(hasBypassPermission);
-        updateOwnLocation(playerData, player.getEyeLocation());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerMove(PlayerMoveEvent event) {
-        PlayerData playerData = PlayerRegistry.get().getPlayerData(event.getPlayer().getUniqueId());
-        if (playerData == null) return;
-        updateOwnLocation(playerData, event.getPlayer().getEyeLocation());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerTeleport(PlayerTeleportEvent event) {
-        updateOwnLocation(event.getPlayer(), event.getTo());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
-        updateOwnLocation(event.getPlayer(), event.getPlayer().getLocation());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerRespawn(PlayerRespawnEvent event) {
-        updateOwnLocation(event.getPlayer(), event.getRespawnLocation());
     }
 
     @EventHandler(priority = EventPriority.LOWEST) //Runs first
@@ -111,22 +101,4 @@ public class EventListener extends PaperListener {
     @EventHandler(priority = EventPriority.MONITOR) //Runs last
     public void serverTickStopEvent(ServerTickEndEvent event) {
     }
-
-    private void updateOwnLocation(PlayerData playerData, Location location) {
-        if (playerData == null || location == null || location.getWorld() == null) {
-            return;
-        }
-        playerData.updateOwnLocation(location.getWorld().getUID(), location.getX(), location.getY(), location.getZ());
-    }
-
-    private void updateOwnLocation(Player player, Location location) {
-        PlayerData playerData = PlayerRegistry.get().getPlayerData(player.getUniqueId());
-        if (playerData == null || location == null) {
-            return;
-        }
-
-        Location eyeLocation = location.clone().add(0, player.getEyeHeight(), 0);
-        updateOwnLocation(playerData, eyeLocation);
-    }
-
 }

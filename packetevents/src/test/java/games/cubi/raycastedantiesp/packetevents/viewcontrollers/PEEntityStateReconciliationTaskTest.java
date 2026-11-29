@@ -8,7 +8,11 @@
 
 package games.cubi.raycastedantiesp.packetevents.viewcontrollers;
 
+import games.cubi.raycastedantiesp.core.config.ConfigManager;
+import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
+import games.cubi.raycastedantiesp.core.players.PlayerLocatable;
+import games.cubi.raycastedantiesp.core.players.PlayerLocatableImpl;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.core.entity.EntityBypassRegistry;
 import games.cubi.raycastedantiesp.core.tracked.EntitySpawnTask;
@@ -19,7 +23,9 @@ import games.cubi.raycastedantiesp.packetevents.view.PacketEventsEntityView;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +38,18 @@ class PEEntityStateReconciliationTaskTest {
     private final List<UUID> registeredPlayers = new ArrayList<>();
 
     @BeforeAll
-    static void initialiseViews() {
+    static void initialiseViews(@TempDir Path configDirectory) {
+        ConfigManager.initialiseConfigManager(configDirectory).completeInitialLoad();
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(PlayerLocationSourceConfig.DEFAULT.key(), () -> new PlayerRegistry.PlayerLocationSource() {
+            @Override
+            public PlayerLocatable getLocationSourceFor(PlayerData playerData) {
+                return new PlayerLocatableImpl();
+            }
+
+            @Override
+            public void onSelect() {}
+        });
+        PlayerRegistry.selectLocationSource();
         ViewRegistry.initialise(
                 ignored -> null,
                 PacketEventsEntityView::createEntityView,

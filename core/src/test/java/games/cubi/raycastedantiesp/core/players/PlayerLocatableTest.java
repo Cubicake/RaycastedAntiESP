@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.players;
 
+import games.cubi.locatables.api.ImmutableLocatable;
 import games.cubi.locatables.implementations.ImmutableLocatableImpl;
 import org.junit.jupiter.api.Test;
 
@@ -37,13 +38,14 @@ class PlayerLocatableTest {
 
     @Test
     void startsInvalidAndInitializesCompleteCameraState() {
-        PlayerLocatable location = new PlayerLocatable();
+        PlayerLocatableImpl location = new PlayerLocatableImpl();
+        ImmutableLocatable target = new ImmutableLocatableImpl(WORLD, 10.0, 20.0, 30.0);
 
         assertNull(location.world());
-        assertNull(location.pose());
-        assertEquals(0.0f, location.cameraYOffset());
+        assertNull(location.cameraLocation());
+        assertEquals(Double.POSITIVE_INFINITY, location.cameraDistanceSquared(WORLD, target));
 
-        location.initialise(WORLD, 10.0, 20.0, 30.0, 90.0f, -25.0f, PlayerPose.SNEAKING);
+        location.update(WORLD, 10.0, 20.0, 30.0, 90.0f, -25.0f, PlayerPose.SNEAKING, 0.75f);
 
         assertEquals(WORLD, location.world());
         assertEquals(10.0, location.x());
@@ -52,64 +54,76 @@ class PlayerLocatableTest {
         assertEquals(90.0f, location.yaw());
         assertEquals(-25.0f, location.pitch());
         assertEquals(PlayerPose.SNEAKING, location.pose());
-        assertEquals(1.27f, location.cameraYOffset());
-        assertEquals(10.0, location.cameraX());
-        assertEquals(21.27, location.cameraY(), 1.0e-6);
-        assertEquals(30.0, location.cameraZ());
-        assertEquals(1.27 * 1.27, location.cameraDistanceSquared(new ImmutableLocatableImpl(WORLD, 10.0, 20.0, 30.0)), 1.0e-6);
+        assertEquals(0.75f, location.cameraYOffset());
+        assertEquals(20.75, location.cameraY());
+        assertEquals(new ImmutableLocatableImpl(WORLD, 10.0, 20.75, 30.0), location.cameraLocation());
+        assertEquals(0.75 * 0.75, location.cameraDistanceSquared(WORLD, target));
+        assertEquals(Double.POSITIVE_INFINITY, location.cameraDistanceSquared(OTHER_WORLD, target));
     }
 
     @Test
-    void partialUpdatesPreserveOmittedStateAndRequireInitialization() {
-        PlayerLocatable location = new PlayerLocatable();
-        assertThrows(IllegalStateException.class, () -> location.updateFoot(1.0, 2.0, 3.0));
-        assertThrows(IllegalStateException.class, () -> location.updateRotation(1.0f, 2.0f));
-        assertThrows(IllegalStateException.class, () -> location.updatePose(PlayerPose.STANDING));
+    void cameraSnapshotRetainsItsWorldAndPositionAfterAnUpdate() {
+        PlayerLocatableImpl location = new PlayerLocatableImpl();
+        location.update(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.STANDING, 1.5f);
+        ImmutableLocatable cameraLocation = location.cameraLocation();
 
-        location.initialise(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.STANDING);
-        location.updateFoot(6.0, 7.0, 8.0);
-        location.updateRotation(9.0f, 10.0f);
-        location.updatePose(PlayerPose.SNEAKING);
+        location.update(OTHER_WORLD, 6.0, 7.0, 8.0, 9.0f, 10.0f, PlayerPose.SNEAKING, 1.0f);
 
-        assertEquals(6.0, location.x());
-        assertEquals(7.0, location.y());
-        assertEquals(8.0, location.z());
-        assertEquals(9.0f, location.yaw());
-        assertEquals(10.0f, location.pitch());
-        assertEquals(PlayerPose.SNEAKING, location.pose());
+        assertEquals(new ImmutableLocatableImpl(WORLD, 1.0, 3.5, 3.0), cameraLocation);
+        assertEquals(new ImmutableLocatableImpl(OTHER_WORLD, 6.0, 8.0, 8.0), location.cameraLocation());
     }
 
     @Test
-    void locatableMutationsPreserveViewStateAndSetWorldNullInvalidates() {
-        PlayerLocatable location = new PlayerLocatable();
-        location.initialise(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.SLEEPING);
+    void locatableMutationsPreserveViewStateWithANullWorld() {
+        PlayerLocatableImpl location = new PlayerLocatableImpl();
+        location.update(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.SLEEPING, 0.25f);
 
         assertSame(location, location.setPosition(6.0, 7.0, 8.0));
         assertSame(location, location.setLocation(OTHER_WORLD, 9.0, 10.0, 11.0));
-        assertEquals(4.0f, location.yaw());
-        assertEquals(5.0f, location.pitch());
-        assertEquals(PlayerPose.SLEEPING, location.pose());
         assertEquals(OTHER_WORLD, location.world());
+
+        assertSame(location, location.setWorld(null));
+        assertNull(location.world());
+        assertNull(location.cameraLocation());
         assertEquals(9.0, location.x());
         assertEquals(10.0, location.y());
         assertEquals(11.0, location.z());
 
-        location.setWorld(null);
+        location.setWorld(OTHER_WORLD);
+        assertSame(location, location.setLocation(null, 12.0, 13.0, 14.0));
 
         assertNull(location.world());
-        assertNull(location.pose());
-        assertEquals(0.0, location.x());
-        assertEquals(0.0, location.y());
-        assertEquals(0.0, location.z());
-        assertThrows(IllegalStateException.class, () -> location.setWorld(WORLD));
+        assertNull(location.cameraLocation());
+        assertEquals(12.0, location.x());
+        assertEquals(13.0, location.y());
+        assertEquals(14.0, location.z());
+        assertEquals(4.0f, location.yaw());
+        assertEquals(5.0f, location.pitch());
+        assertEquals(PlayerPose.SLEEPING, location.pose());
+        assertEquals(0.25f, location.cameraYOffset());
+    }
+
+    @Test
+    void coordinateSettersUpdateTheirOwnFields() {
+        PlayerLocatable location = new PlayerLocatableImpl();
+        location.setLocation(WORLD, 1.0, 2.0, 3.0);
+
+        assertSame(location, location.setX(4.5));
+        assertSame(location, location.setY(5.5));
+        assertSame(location, location.setZ(6.5));
+
+        assertEquals(WORLD, location.world());
+        assertEquals(4.5, location.x());
+        assertEquals(5.5, location.y());
+        assertEquals(6.5, location.z());
     }
 
     @Test
     void equalityUsesWorldAndFootCoordinatesOnly() {
-        PlayerLocatable first = new PlayerLocatable();
-        PlayerLocatable second = new PlayerLocatable();
-        first.initialise(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.STANDING);
-        second.initialise(WORLD, 1.0, 2.0, 3.0, 90.0f, -5.0f, PlayerPose.SLEEPING);
+        PlayerLocatableImpl first = new PlayerLocatableImpl();
+        PlayerLocatableImpl second = new PlayerLocatableImpl();
+        first.update(WORLD, 1.0, 2.0, 3.0, 4.0f, 5.0f, PlayerPose.STANDING, 1.62f);
+        second.update(WORLD, 1.0, 2.0, 3.0, 90.0f, -5.0f, PlayerPose.SLEEPING, 0.20f);
 
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
@@ -117,14 +131,11 @@ class PlayerLocatableTest {
     }
 
     @Test
-    void fullStateRejectsInvalidValues() {
-        PlayerLocatable location = new PlayerLocatable();
+    void updateRequiresWorldAndPose() {
+        PlayerLocatableImpl location = new PlayerLocatableImpl();
 
-        assertThrows(NullPointerException.class, () -> location.initialise(null, 0.0, 0.0, 0.0, 0.0f, 0.0f, PlayerPose.STANDING));
-        assertThrows(NullPointerException.class, () -> location.initialise(WORLD, 0.0, 0.0, 0.0, 0.0f, 0.0f, null));
-        assertThrows(IllegalArgumentException.class, () -> location.initialise(WORLD, Double.NaN, 0.0, 0.0, 0.0f, 0.0f, PlayerPose.STANDING));
-        assertThrows(IllegalArgumentException.class, () -> location.initialise(WORLD, 0.0, 0.0, 0.0, Float.NaN, 0.0f, PlayerPose.STANDING));
-        assertThrows(IllegalArgumentException.class, () -> location.initialise(WORLD, 0.0, 0.0, 0.0, 0.0f, 91.0f, PlayerPose.STANDING));
-        assertNull(location.world());
+        assertThrows(NullPointerException.class, () -> location.update(null, 0, 0, 0, 0, 0, PlayerPose.STANDING, 1.62f));
+        assertThrows(NullPointerException.class, () -> location.update(WORLD, 0, 0, 0, 0, 0, null, 1.62f));
+        assertNull(location.cameraLocation());
     }
 }

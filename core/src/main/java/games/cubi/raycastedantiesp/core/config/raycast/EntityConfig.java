@@ -9,6 +9,7 @@
 package games.cubi.raycastedantiesp.core.config.raycast;
 
 import games.cubi.raycastedantiesp.core.config.ListEntryComments;
+import games.cubi.raycastedantiesp.core.config.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
@@ -33,6 +34,7 @@ public record EntityConfig(
 
                 Add further exclusions using the namespaced entity name accepted by the /summon command.
                 """)
+        @RestartRequired
         @ListEntryComments({
                 @ListEntryComments.Entry(value = "minecraft:arrow", comment =
                         "Projectiles move very quickly, giving the raycast engine limited time to process them. "

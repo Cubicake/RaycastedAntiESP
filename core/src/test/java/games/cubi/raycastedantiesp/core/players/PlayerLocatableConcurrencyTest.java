@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.players;
 
+import games.cubi.locatables.api.ImmutableLocatable;
 import games.cubi.locatables.implementations.ImmutableLocatableImpl;
 import org.junit.jupiter.api.Test;
 
@@ -20,43 +21,34 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlayerLocatableConcurrencyTest {
     private static final UUID WORLD = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID OTHER_WORLD = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final ImmutableLocatable TARGET = new ImmutableLocatableImpl(WORLD, 0.0, 0.0, 0.0);
 
     @Test
-    void concurrentReadersAndWritersObserveFiniteSamples() throws Exception {
-        PlayerLocatable location = new PlayerLocatable();
-        location.initialise(WORLD, 0.0, 1.0, 2.0, 0.0f, 0.0f, PlayerPose.STANDING);
-        ImmutableLocatableImpl target = new ImmutableLocatableImpl(WORLD, 10.0, 11.0, 12.0);
-
+    void cameraReadsRemainUsableDuringLocationUpdates() throws Exception {
+        PlayerLocatableImpl location = new PlayerLocatableImpl();
         AtomicBoolean running = new AtomicBoolean(true);
-        AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch readersStarted = new CountDownLatch(4);
-        ExecutorService executor = Executors.newFixedThreadPool(6);
+        ExecutorService executor = Executors.newFixedThreadPool(5);
         List<Future<?>> readers = new ArrayList<>();
 
         try {
-            Future<?> lifecycleWriter = executor.submit(() -> runLifecycleWriter(location));
-            Future<?> partialWriter = executor.submit(() -> runPartialWriter(location));
             for (int i = 0; i < 4; i++) {
-                readers.add(executor.submit(() -> runReader(location, target, running, readersStarted, failure)));
+                readers.add(executor.submit(() -> runReader(location, running, readersStarted)));
             }
 
             assertTrue(readersStarted.await(5, TimeUnit.SECONDS));
-            lifecycleWriter.get(10, TimeUnit.SECONDS);
-            partialWriter.get(10, TimeUnit.SECONDS);
+            executor.submit(() -> runWriter(location)).get(10, TimeUnit.SECONDS);
             running.set(false);
             for (Future<?> reader : readers) {
                 reader.get(10, TimeUnit.SECONDS);
             }
-
-            assertNull(failure.get(), () -> "Concurrent reader failed: " + failure.get());
         } finally {
             running.set(false);
             executor.shutdownNow();
@@ -64,66 +56,23 @@ class PlayerLocatableConcurrencyTest {
         }
     }
 
-    private static void runLifecycleWriter(PlayerLocatable location) {
+    private static void runWriter(PlayerLocatableImpl location) {
         for (int i = 0; i < 20_000; i++) {
-            UUID world = (i & 1) == 0 ? WORLD : OTHER_WORLD;
-            location.worldChange(world, i, i + 1.0, i + 2.0, i % 360.0f, (i % 180.0f) - 90.0f, poseFor(i));
-            if ((i & 255) == 0) {
-                location.invalidate();
-                location.initialise(world, i, i + 1.0, i + 2.0, 0.0f, 0.0f, PlayerPose.UNKNOWN);
-            }
+            location.update(WORLD, 1, 2, 3, 0, 0, PlayerPose.STANDING, 1.0f);
+            location.update(OTHER_WORLD, 10, 20, 30, 0, 0, PlayerPose.SWIMMING, 0.5f);
+            location.setWorld(null);
         }
     }
 
-    private static void runPartialWriter(PlayerLocatable location) {
-        for (int i = 0; i < 20_000; i++) {
-            try {
-                location.updateFoot(i + 0.25, i + 1.25, i + 2.25);
-                location.updateRotation(i % 360.0f, (i % 180.0f) - 90.0f);
-                location.updatePose(poseFor(i + 1));
-            } catch (IllegalStateException ignored) {
-                // The lifecycle writer is allowed to invalidate between partial updates.
-            }
-        }
-    }
-
-    private static void runReader(PlayerLocatable location, ImmutableLocatableImpl target, AtomicBoolean running,
-                                  CountDownLatch readersStarted, AtomicReference<Throwable> failure) {
+    private static void runReader(PlayerLocatable location, AtomicBoolean running, CountDownLatch readersStarted) {
         readersStarted.countDown();
-        try {
-            while (running.get()) {
-                location.world();
-                double x = location.x();
-                double y = location.y();
-                double z = location.z();
-                float yaw = location.yaw();
-                float pitch = location.pitch();
-                location.pose();
-                float cameraYOffset = location.cameraYOffset();
-                double cameraX = location.cameraX();
-                double cameraY = location.cameraY();
-                double cameraZ = location.cameraZ();
-                double distanceSquared = location.cameraDistanceSquared(target);
-
-                if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
-                        || !Float.isFinite(yaw) || !Float.isFinite(pitch)
-                        || !Float.isFinite(cameraYOffset)
-                        || !Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)
-                        || !Double.isFinite(distanceSquared)) {
-                    throw new AssertionError("Observed a non-finite player sample");
-                }
-            }
-        } catch (Throwable throwable) {
-            failure.compareAndSet(null, throwable);
+        while (running.get()) {
+            assertNotNull(location.pose());
+            ImmutableLocatable camera = location.cameraLocation();
+            assertTrue(camera == null || Double.isFinite(camera.lengthSquared()),
+                    () -> "Observed a non-finite camera position: " + camera);
+            double distanceSquared = location.cameraDistanceSquared(WORLD, TARGET);
+            assertTrue(distanceSquared >= 0.0, () -> "Observed an invalid camera distance: " + distanceSquared);
         }
-    }
-
-    private static PlayerPose poseFor(int value) {
-        return switch (Math.floorMod(value, 4)) {
-            case 0 -> PlayerPose.STANDING;
-            case 1 -> PlayerPose.SNEAKING;
-            case 2 -> PlayerPose.SWIMMING;
-            default -> PlayerPose.SLEEPING;
-        };
     }
 }
