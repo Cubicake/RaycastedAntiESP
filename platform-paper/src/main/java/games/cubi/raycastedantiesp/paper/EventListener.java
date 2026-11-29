@@ -11,20 +11,24 @@ package games.cubi.raycastedantiesp.paper;
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import games.cubi.logs.Logger;
+import games.cubi.raycastedantiesp.core.Core;
 import games.cubi.raycastedantiesp.core.entity.EntityBypassRegistry;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.engine.PaperAsyncEngine;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.paper.utils.PaperListener;
+import games.cubi.utils.events.CubiKey;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.server.ServerLoadEvent;
 
 import java.util.function.IntSupplier;
+import java.util.logging.Level;
 
 import static games.cubi.raycastedantiesp.paper.UpdateChecker.checkForUpdates;
 
@@ -45,6 +49,20 @@ public class EventListener extends PaperListener {
             instance = new EventListener(plugin, engine, currentTickSupplier);
         }
         return instance;
+    }
+
+    @EventHandler
+    public void onServerLoad(ServerLoadEvent event) {
+        if (event.getType() != ServerLoadEvent.LoadType.STARTUP) {
+            return;
+        }
+        try {
+            Core.getInstance().lateInitialisationLogic();
+        } catch (Throwable failure) {
+            CubiKey sourceKey = ConfigManager.get().getPlayerLocationSourceConfig().key();
+            plugin.getLogger().log(Level.SEVERE, "Failed to select player location source '" + sourceKey + "'. Disabling RaycastedAntiESP.", failure);
+            plugin.getServer().getPluginManager().disablePlugin(plugin);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true) //Paper ignoreCancelled means "do not run this method if the event is cancelled", not "run even if cancelled"
