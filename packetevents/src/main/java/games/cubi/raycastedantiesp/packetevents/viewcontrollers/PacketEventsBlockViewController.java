@@ -16,7 +16,6 @@ import com.github.retrooper.packetevents.protocol.world.chunk.Column;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.server.*;
 import games.cubi.locatables.api.BlockSpatial;
-import games.cubi.locatables.api.Locatable;
 import games.cubi.locatables.implementations.ImmutableBlockSpatialImpl;
 import games.cubi.locatables.implementations.MutableBlockSpatialImpl;
 import games.cubi.logs.Logger;
@@ -26,6 +25,7 @@ import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig;
 import games.cubi.raycastedantiesp.core.tracked.NettyTileEntity;
 import games.cubi.raycastedantiesp.core.tracked.TrackedTileEntity;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
+import games.cubi.raycastedantiesp.core.players.PlayerLocatable;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.core.view.BlockView;
 import games.cubi.raycastedantiesp.core.view.TransitionType;
@@ -110,7 +110,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
             handleSingleBlockChange(event, viewer, playerData, world, packet, tileChecksEnabled);
         } else if (event.getPacketType() == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
             WrapperPlayServerMultiBlockChange packet = new WrapperPlayServerMultiBlockChange(event);
-            handleMultiBlockChange(event, blockView, world, packet, playerData.ownLocation(), tileChecksEnabled);
+            handleMultiBlockChange(event, blockView, world, packet, playerData.playerLocation(), tileChecksEnabled);
         } else if (event.getPacketType() == PacketType.Play.Server.BLOCK_ENTITY_DATA) {
             WrapperPlayServerBlockEntityData packet = new WrapperPlayServerBlockEntityData(event);
             ImmutableBlockSpatialImpl position = new ImmutableBlockSpatialImpl(packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ());
@@ -149,7 +149,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
         blockView.removeChunk(world, packet.getChunkX(), packet.getChunkZ());
     }
 
-    private void handleMultiBlockChange(PacketSendEvent event, BlockView blockView, UUID world, WrapperPlayServerMultiBlockChange packet, Locatable playerLocation, boolean tileChecksEnabled) {
+    private void handleMultiBlockChange(PacketSendEvent event, BlockView blockView, UUID world, WrapperPlayServerMultiBlockChange packet, PlayerLocatable playerLocation, boolean tileChecksEnabled) {
         MutableBlockSpatialImpl key = new MutableBlockSpatialImpl(0, 0, 0);
         for (WrapperPlayServerMultiBlockChange.EncodedBlock change : packet.getBlocks()) {
             char blockID = (char) change.getBlockId();
@@ -270,7 +270,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
 
         playerData.blockView().upsertBlock(world, position.getX(), position.getY(), position.getZ(), blockID);
         if (tileEntity) {
-            boolean visibleIfNew = !tileChecksEnabled || visibleIfNew(location, playerData.ownLocation(), world);
+            boolean visibleIfNew = !tileChecksEnabled || visibleIfNew(location, playerData.playerLocation(), world);
             TrackedTileEntity<?> state = playerData.blockView().updateOrInsertTileEntity(world, location, blockID, visibleIfNew);
             if (!tileChecksEnabled) {
                 playerData.blockView().recordOutboundTileEntityVisibility(state, true);
@@ -294,14 +294,8 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
         ));
     }
 
-    private boolean visibleIfNew(BlockSpatial location, Locatable playerLocation, UUID packetWorld) {
-        if (!tileEntityConfig.enabled()) {
-            return false;
-        }
-        if (playerLocation == null || playerLocation.world() == null || !playerLocation.world().equals(packetWorld)) {
-            return false;
-        }
-        return location.distanceSquared(playerLocation) <= tileEntityConfig.hideOnSpawnDistanceSquared();
+    private boolean visibleIfNew(BlockSpatial location, PlayerLocatable playerLocation, UUID packetWorld) {
+        return tileEntityConfig.enabled() && playerLocation.cameraDistanceSquared(packetWorld, location) <= tileEntityConfig.hideOnSpawnDistanceSquared();
     }
 
     private WrapperPlayServerBlockEntityData buildBlockEntityDataPacket(BlockSpatial location, PacketEventsTileEntityReplayData replayData) {
