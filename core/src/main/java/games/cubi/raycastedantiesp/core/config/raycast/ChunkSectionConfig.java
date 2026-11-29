@@ -9,12 +9,14 @@
 package games.cubi.raycastedantiesp.core.config.raycast;
 
 import games.cubi.raycastedantiesp.core.config.Config;
+import games.cubi.raycastedantiesp.core.config.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 
 @ConfigSerializable
 public record ChunkSectionConfig(
         @Comment("Whether chunk sections are hidden when they cannot be seen. This feature is not implemented yet.")
+        @RestartRequired
         boolean enabled,
         @Comment("Maximum number of occluding blocks permitted by a successful raycast.")
         int maxOccludingCount,

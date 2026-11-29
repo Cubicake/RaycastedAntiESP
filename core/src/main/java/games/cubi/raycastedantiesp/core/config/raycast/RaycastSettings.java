@@ -1,12 +1,14 @@
 package games.cubi.raycastedantiesp.core.config.raycast;
 
 import games.cubi.raycastedantiesp.core.config.ConfigRange;
+import games.cubi.raycastedantiesp.core.config.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 
 @ConfigSerializable
 public record RaycastSettings(
         @Comment("Whether this category is checked.")
+        @RestartRequired(onlyIn = {PlayerConfig.class, EntityConfig.class})
         boolean enabled,
         @Comment("Maximum number of occluding blocks permitted by a successful raycast.")
         @ConfigRange(min = 0, max = Byte.MAX_VALUE)

@@ -41,6 +41,7 @@ final class ConfigFile {
         } catch (SerializationException e) {
             throw new ConfigLoadException("Code-defined configuration defaults could not be serialized", e);
         }
+        RestartRequiredOptions.addComments(defaults);
         return defaults;
     }
 

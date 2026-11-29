@@ -14,8 +14,10 @@ import org.spongepowered.configurate.objectmapping.meta.Comment;
 @ConfigSerializable
 public record BlockProcessorConfig(
         @Comment("Block processor implementation used by the plugin.")
+        @RestartRequired
         BlockProcessorMode mode,
         @Comment("Track every block rather than only tile entities.")
+        @RestartRequired
         boolean trackAllBlocks
 ) implements Config {
     public static final BlockProcessorConfig DEFAULT = new BlockProcessorConfig(BlockProcessorMode.PACKETEVENTS, false);

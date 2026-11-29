@@ -293,20 +293,9 @@ public class ConfigManager {
         if (startupConfig == null) {
             return;
         }
-        if (next.engineConfig().mode() != startupConfig.engineConfig().mode()) {
-            throw new RestartRequiredException("engine.mode cannot be changed without a restart.");
-        }
-        if (!next.blockProcessorConfig().equals(startupConfig.blockProcessorConfig())) {
-            throw new RestartRequiredException("block-processor cannot be changed without a restart.");
-        }
-        if (!next.checksConfig().entityConfig().excludedTypes().equals(startupConfig.checksConfig().entityConfig().excludedTypes())) {
-            throw new RestartRequiredException("excluded entity types cannot be changed without a restart.");
-        }
-        if (!next.checksConfig().tileEntityConfig().excludedBlocks().equals(startupConfig.checksConfig().tileEntityConfig().excludedBlocks())) {
-            throw new RestartRequiredException("excluded tile-entity blocks cannot be changed without a restart.");
-        }
-        if (next.checksConfig().hasEnabledStatusChanges(startupConfig.checksConfig())) {
-            throw new RestartRequiredException("player and entity checks cannot be enabled or disabled without a restart.");
+        String changedPath = RestartRequiredOptions.firstChanged(startupConfig, next);
+        if (changedPath != null) {
+            throw new RestartRequiredException(changedPath + " cannot be changed without a restart.");
         }
     }
 

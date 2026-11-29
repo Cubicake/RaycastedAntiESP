@@ -7,7 +7,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.NodePath;
 import org.spongepowered.configurate.loader.HeaderMode;
-import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.yaml.NodeStyle;
 import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
@@ -19,11 +18,14 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConfigManagerTest {
+    private static final String RESTART_NOTICE = "Changing this setting requires a restart.";
+
     @TempDir
     Path directory;
 
@@ -178,6 +180,43 @@ class ConfigManagerTest {
     }
 
     @Test
+    void playerEntityAndChunkSectionTogglesRequireRestart() throws IOException {
+        CommentedConfigurationNode startup = defaultNode();
+        startup.node("block-processor", "track-all-blocks").raw(true);
+        saveNode(startup);
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+
+        for (String check : List.of("player", "entity", "chunk-section")) {
+            CommentedConfigurationNode edited = startup.copy();
+            CommentedConfigurationNode enabled = edited.node("checks", check, "enabled");
+            enabled.raw(!enabled.getBoolean());
+            saveNode(edited);
+
+            ConfigLoadException exception = assertThrows(ConfigLoadException.class, manager::load);
+
+            assertEquals("checks." + check + ".enabled cannot be changed without a restart.", exception.getMessage());
+            assertEquals(ChecksConfig.DEFAULT.playerConfig().enabled(), manager.getPlayerConfig().enabled());
+            assertEquals(ChecksConfig.DEFAULT.entityConfig().enabled(), manager.getEntityConfig().enabled());
+            assertEquals(ChecksConfig.DEFAULT.chunkSectionConfig().enabled(), manager.getChunkSectionConfig().enabled());
+        }
+    }
+
+    @Test
+    void tileEntityToggleAppliesOnReload() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+        boolean enabled = !manager.getTileEntityConfig().enabled();
+        CommentedConfigurationNode edited = loadNode();
+        edited.node("checks", "tile-entity", "enabled").raw(enabled);
+        saveNode(edited);
+
+        manager.load();
+
+        assertEquals(enabled, manager.getTileEntityConfig().enabled());
+    }
+
+    @Test
     void invalidCubiKeyIsRepairedAtTheConfigPath() throws IOException {
         ConfigManager manager = earlyManager();
         manager.completeInitialLoad();
@@ -203,8 +242,45 @@ class ConfigManagerTest {
 
         assertTrue(result.success());
         assertTrue(result.restartRequired());
+        assertEquals("checks.tile-entity.excluded-blocks cannot be changed without a restart.", result.message());
         assertEquals(RootConfig.DEFAULT.checksConfig().tileEntityConfig().excludedBlocks(), manager.getTileEntityConfig().excludedBlocks());
         assertTrue(loadNode().node("checks", "tile-entity", "excluded-blocks").getList(String.class).contains(added.toString()));
+    }
+
+    @Test
+    void excludedEntityRemovalIsSavedForRestart() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+        String removed = "minecraft:arrow";
+
+        ConfigManager.SetConfigResult result = manager.removeConfigListValue("checks.entity.excluded-types", removed);
+
+        assertTrue(result.success());
+        assertTrue(result.restartRequired());
+        assertEquals("checks.entity.excluded-types cannot be changed without a restart.", result.message());
+        assertTrue(manager.getEntityConfig().excludedTypes().contains(removed));
+        assertFalse(loadNode().node("checks", "entity", "excluded-types").getList(String.class).contains(removed));
+
+        ConfigManager restartedManager = earlyManager();
+        restartedManager.completeInitialLoad();
+        assertFalse(restartedManager.getEntityConfig().excludedTypes().contains(removed));
+    }
+
+    @Test
+    void reorderedEntityExclusionsAllowLiveReload() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+        CommentedConfigurationNode edited = loadNode();
+        CommentedConfigurationNode excludedTypes = edited.node("checks", "entity", "excluded-types");
+        excludedTypes.raw(excludedTypes.getList(String.class).reversed());
+        boolean particles = !manager.getDebugConfig().particles();
+        edited.node("debug", "particles").raw(particles);
+        saveNode(edited);
+
+        manager.load();
+
+        assertEquals(ChecksConfig.DEFAULT.entityConfig().excludedTypes(), manager.getEntityConfig().excludedTypes());
+        assertEquals(particles, manager.getDebugConfig().particles());
     }
 
     @Test
@@ -357,6 +433,41 @@ class ConfigManagerTest {
     }
 
     @Test
+    void freshConfigWritesRestartGuidanceOncePerAnnotatedOption() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+        manager.load();
+        CommentedConfigurationNode saved = loadNode();
+
+        for (String path : List.of(
+                "engine.mode", "block-processor.mode", "block-processor.track-all-blocks", "location-source.key",
+                "checks.player.enabled", "checks.entity.enabled", "checks.chunk-section.enabled",
+                "checks.entity.excluded-types", "checks.tile-entity.excluded-blocks")) {
+            String comment = saved.node((Object[]) path.split("\\.")).comment();
+            assertNotNull(comment, path);
+            assertEquals(1, comment.lines().filter(RESTART_NOTICE::equals).count(), path);
+        }
+        assertEquals("Track every block rather than only tile entities.\n" + RESTART_NOTICE, saved.node("block-processor", "track-all-blocks").comment());
+        assertEquals(RESTART_NOTICE, saved.node("engine", "mode").comment());
+        assertEquals("Whether this category is checked.", saved.node("checks", "tile-entity", "enabled").comment());
+    }
+
+    @Test
+    void restartGuidanceFillsMissingCommentsAndPreservesExistingComments() throws IOException {
+        CommentedConfigurationNode edited = defaultNode();
+        edited.node("engine", "mode").comment(null);
+        edited.node("location-source", "key").comment("User-authored source guidance");
+        saveNode(edited);
+
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+
+        CommentedConfigurationNode saved = loadNode();
+        assertEquals(RESTART_NOTICE, saved.node("engine", "mode").comment());
+        assertEquals("User-authored source guidance", saved.node("location-source", "key").comment());
+    }
+
+    @Test
     void freshConfigWritesGuidanceAboveIndividualEntries() throws IOException {
         ConfigManager manager = earlyManager();
         manager.completeInitialLoad();
@@ -446,16 +557,7 @@ class ConfigManagerTest {
     }
 
     private CommentedConfigurationNode defaultNode() {
-        CommentedConfigurationNode node = YamlConfigurationLoader.builder()
-                .defaultOptions(ConfigMapping.options())
-                .build()
-                .createNode();
-        try {
-            node.set(RootConfig.class, RootConfig.DEFAULT);
-        } catch (SerializationException e) {
-            throw new AssertionError("Code defaults must serialize", e);
-        }
-        return node;
+        return new ConfigFile(directory).createDefaultNode();
     }
 
     private CommentedConfigurationNode loadNode() throws IOException {

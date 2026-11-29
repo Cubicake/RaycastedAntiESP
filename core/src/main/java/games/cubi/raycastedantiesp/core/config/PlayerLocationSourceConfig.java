@@ -6,7 +6,8 @@ import org.spongepowered.configurate.objectmapping.meta.Comment;
 
 @ConfigSerializable
 public record PlayerLocationSourceConfig(
-        @Comment("Source used to get player locations, in namespace:key format. Other plugins may provide their own location sources to use here, check their documentation. Changing this setting requires a restart.")
+        @Comment("Source used to get player locations, in namespace:key format. Other plugins may provide their own location sources to use here, check their documentation.")
+        @RestartRequired
         CubiKey key
 ) implements Config {
     public static final PlayerLocationSourceConfig DEFAULT = new PlayerLocationSourceConfig(CubiKey.from(CubiKey.class, "bukkit-api"));
