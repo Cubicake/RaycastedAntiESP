@@ -144,19 +144,37 @@ class ConfigManagerTest {
     }
 
     @Test
-    void cubiKeyCanBeUpdatedAndReloaded() {
+    void locationSourceChangeThroughSetRequiresRestart() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+
+        ConfigManager.SetConfigResult result = manager.setConfigValue("location-source.key", "external-provider:source");
+
+        assertFalse(result.success());
+        assertEquals("location-source.key cannot be changed without a restart.", result.message());
+        assertEquals(PlayerLocationSourceConfig.DEFAULT, manager.getPlayerLocationSourceConfig());
+        assertEquals(PlayerLocationSourceConfig.DEFAULT.key().toString(), loadNode().node("location-source", "key").raw());
+    }
+
+    @Test
+    void locationSourceFileEditAppliesOnRestart() throws IOException {
         ConfigManager manager = earlyManager();
         manager.completeInitialLoad();
         String configuredKey = "external-provider:source";
+        CommentedConfigurationNode node = loadNode();
+        node.node("location-source", "key").raw(configuredKey);
+        saveNode(node);
 
-        ConfigManager.SetConfigResult result = manager.setConfigValue("location-source.key", configuredKey);
+        ConfigLoadException exception = assertThrows(ConfigLoadException.class, manager::load);
 
-        assertTrue(result.success());
-        assertFalse(result.repaired());
-        assertEquals("external-provider", manager.getPlayerLocationSourceConfig().key().namespace);
-        assertEquals("source", manager.getPlayerLocationSourceConfig().key().key);
-        manager.load();
-        assertEquals(configuredKey, manager.getPlayerLocationSourceConfig().key().toString());
+        assertEquals("location-source.key cannot be changed without a restart.", exception.getMessage());
+        assertEquals(PlayerLocationSourceConfig.DEFAULT, manager.getPlayerLocationSourceConfig());
+
+        ConfigManager restartedManager = earlyManager();
+        restartedManager.completeInitialLoad();
+        restartedManager.load();
+
+        assertEquals(configuredKey, restartedManager.getPlayerLocationSourceConfig().key().toString());
     }
 
     @Test
