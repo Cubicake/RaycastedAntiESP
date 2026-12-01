@@ -35,14 +35,12 @@ abstract class AbstractChunkParser<D> implements ChunkParser {
 
     protected final BlockInfoResolver blockInfoResolver;
     private final boolean mutatePackets;
-    private final IntUnaryOperator hiddenBlockID;
     private final boolean modernHeightmaps;
     private final ClientVersion clientVersion;
 
-    protected AbstractChunkParser(BlockInfoResolver blockInfoResolver, boolean mutatePackets, IntUnaryOperator hiddenBlockID) {
+    protected AbstractChunkParser(BlockInfoResolver blockInfoResolver, boolean mutatePackets) {
         this.blockInfoResolver = blockInfoResolver;
         this.mutatePackets = mutatePackets;
-        this.hiddenBlockID = hiddenBlockID;
         ServerVersion version = PacketEvents.getAPI().getServerManager().getVersion();
         this.modernHeightmaps = version.isNewerThanOrEquals(ServerVersion.V_1_21_5);
         this.clientVersion = version.toClientVersion();
@@ -53,7 +51,8 @@ abstract class AbstractChunkParser<D> implements ChunkParser {
     protected abstract void storeSection(BlockView blockView, UUID world, int chunkX, int sectionY, int chunkZ, D data);
 
     @Override
-    public final @Nullable Column parse(BlockView blockView, UUID world, Column column, int minimumSectionY) {
+    public final @Nullable Column parse(BlockView blockView, UUID world, Column column, int minimumSectionY,
+            IntUnaryOperator hiddenBlockIDs) {
         BaseChunk[] sections = column.getChunks();
         long[][] managedBySection = null;
         MutableBlockSpatialImpl key = null;
@@ -108,7 +107,7 @@ abstract class AbstractChunkParser<D> implements ChunkParser {
                         } else if (state != null) {
                             boolean visible = state.visible();
                             if (!visible) {
-                                section.set(localX, localY, localZ, hiddenBlockID.applyAsInt(blockY));
+                                section.set(localX, localY, localZ, hiddenBlockIDs.applyAsInt(blockY));
                                 mutatedBlock = true;
                             }
                             state.setClientVisible(visible);
