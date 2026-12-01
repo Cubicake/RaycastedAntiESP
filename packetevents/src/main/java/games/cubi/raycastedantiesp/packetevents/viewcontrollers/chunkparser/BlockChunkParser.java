@@ -19,15 +19,14 @@ import games.cubi.raycastedantiesp.core.view.BlockView;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
-import java.util.function.IntUnaryOperator;
 
 public class BlockChunkParser extends AbstractChunkParser<BlockChunkData> {
-    public BlockChunkParser(BlockInfoResolver blockInfoResolver, IntUnaryOperator hiddenBlockID) {
-        this(blockInfoResolver, true, hiddenBlockID);
+    public BlockChunkParser(BlockInfoResolver blockInfoResolver) {
+        this(blockInfoResolver, true);
     }
 
-    protected BlockChunkParser(BlockInfoResolver blockInfoResolver, boolean mutatePackets, IntUnaryOperator hiddenBlockID) {
-        super(blockInfoResolver, mutatePackets, hiddenBlockID);
+    protected BlockChunkParser(BlockInfoResolver blockInfoResolver, boolean mutatePackets) {
+        super(blockInfoResolver, mutatePackets);
     }
 
     @Override

@@ -77,7 +77,7 @@ class ChunkParserTest {
         Column column = new Column(0, 0, true, new BaseChunk[]{section}, new TileEntity[]{tileEntity});
         PacketEventsBlockView view = new PacketEventsBlockView(RESOLVER, true, STABLE_WORLD_EPOCH);
 
-        Column replacement = new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, column, 0);
+        Column replacement = new NonMutatingBlockChunkParser(RESOLVER).parse(view, world, column, 0, ignored -> 1);
 
         assertNull(replacement);
         assertEquals(99, section.getBlockId(3, 2, 1));
@@ -98,7 +98,7 @@ class ChunkParserTest {
         PacketEventsBlockView view = new PacketEventsBlockView(RESOLVER, true, STABLE_WORLD_EPOCH);
         view.applyTileEntityCheckMode(true, 0, unused -> {});
 
-        Column replacement = new BlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, column, 0);
+        Column replacement = new BlockChunkParser(RESOLVER).parse(view, world, column, 0, ignored -> 1);
 
         assertNotNull(replacement);
         assertEquals(1, section.getBlockId(3, 2, 1));
@@ -106,6 +106,19 @@ class ChunkParserTest {
         var tracked = view.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(3, 2, 1));
         assertFalse(tracked.visible());
         assertFalse(tracked.clientVisible());
+    }
+
+    @Test
+    void sharedParserUsesTheDisguiseForEachWorld() {
+        var parser = new OcclusionChunkParser(RESOLVER);
+        var view = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
+        view.applyTileEntityCheckMode(true, 0, unused -> {});
+
+        for (int disguise : new int[]{1, 2}) {
+            Column replacement = parser.parse(view, UUID.randomUUID(), hiddenTileColumn(Map.of()), 0, y -> disguise);
+            assertNotNull(replacement);
+            assertEquals(disguise, replacement.getChunks()[0].getBlockId(1, 2, 1));
+        }
     }
 
     @Test
@@ -117,7 +130,7 @@ class ChunkParserTest {
         Column column = new Column(0, 0, true, new BaseChunk[]{section}, new TileEntity[0]);
         PacketEventsBlockView view = new PacketEventsBlockView(RESOLVER, true, STABLE_WORLD_EPOCH);
 
-        new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, column, 0);
+        new NonMutatingBlockChunkParser(RESOLVER).parse(view, world, column, 0, ignored -> 1);
 
         assertTrue(view.isBlockOccluding(new ImmutableBlockLocatable(world, 3, 2, 1)));
         assertFalse(view.isBlockOccluding(new ImmutableBlockLocatable(world, 3, 1, 2)));
@@ -131,7 +144,7 @@ class ChunkParserTest {
         PacketEventsBlockView nonMutatingView = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
         Column nonMutatingColumn = new Column(0, 0, true, new BaseChunk[]{nonMutatingSection}, new TileEntity[0]);
 
-        assertNull(new NonMutatingOcclusionChunkParser(RESOLVER, ignored -> 2).parse(nonMutatingView, world, nonMutatingColumn, 0));
+        assertNull(new NonMutatingOcclusionChunkParser(RESOLVER).parse(nonMutatingView, world, nonMutatingColumn, 0, ignored -> 2));
         assertTrue(nonMutatingView.isBlockOccluding(new ImmutableBlockLocatable(world, 1, 2, 3)));
         assertEquals(1, nonMutatingSection.getBlockId(1, 2, 3));
 
@@ -139,7 +152,7 @@ class ChunkParserTest {
         mutatingSection.set(1, 2, 3, 1);
         PacketEventsBlockView mutatingView = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
         Column mutatingColumn = new Column(0, 0, true, new BaseChunk[]{mutatingSection}, new TileEntity[0]);
-        assertNull(new OcclusionChunkParser(RESOLVER, ignored -> 2).parse(mutatingView, world, mutatingColumn, 0));
+        assertNull(new OcclusionChunkParser(RESOLVER).parse(mutatingView, world, mutatingColumn, 0, ignored -> 2));
         assertTrue(mutatingView.isBlockOccluding(new ImmutableBlockLocatable(world, 1, 2, 3)));
     }
 
@@ -151,7 +164,7 @@ class ChunkParserTest {
         initial.set(3, 2, 1, 99);
         TileEntity tile = new TileEntity((byte) (3 << 4 | 1), (short) 2, 0, null);
         Column initialColumn = new Column(0, 0, true, new BaseChunk[]{initial}, new TileEntity[]{tile});
-        new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, initialColumn, 0);
+        new NonMutatingBlockChunkParser(RESOLVER).parse(view, world, initialColumn, 0, ignored -> 1);
         TrackedTileEntity<?> tracked = view.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(3, 2, 1));
         tracked.setClientVisible(false);
 
@@ -159,7 +172,7 @@ class ChunkParserTest {
         Chunk_v1_18 resend = airSection();
         resend.set(3, 2, 1, 99);
         Column resendColumn = new Column(0, 0, true, new BaseChunk[]{resend}, new TileEntity[]{tile});
-        Column replacement = new BlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, resendColumn, 0);
+        Column replacement = new BlockChunkParser(RESOLVER).parse(view, world, resendColumn, 0, ignored -> 1);
 
         assertNull(replacement);
         assertEquals(99, resend.getBlockId(3, 2, 1));
@@ -175,14 +188,14 @@ class ChunkParserTest {
         Chunk_v1_18 upper = airSection();
         upper.set(3, 1, 2, 99);
         TileEntity tile = new TileEntity((byte) (3 << 4 | 2), (short) 17, 0, null);
-        new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(
-                view, world, new Column(0, 0, true, new BaseChunk[]{lower, upper}, new TileEntity[]{tile}), 0
+        new NonMutatingBlockChunkParser(RESOLVER).parse(
+                view, world, new Column(0, 0, true, new BaseChunk[]{lower, upper}, new TileEntity[]{tile}), 0, ignored -> 1
         );
         ImmutableBlockSpatialImpl location = new ImmutableBlockSpatialImpl(3, 17, 2);
         assertNotNull(view.getTrackedTileEntity(world, location));
 
-        new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(
-                view, world, new Column(0, 0, true, new BaseChunk[]{new Chunk_v1_18(), new Chunk_v1_18()}, new TileEntity[0]), 0
+        new NonMutatingBlockChunkParser(RESOLVER).parse(
+                view, world, new Column(0, 0, true, new BaseChunk[]{new Chunk_v1_18(), new Chunk_v1_18()}, new TileEntity[0]), 0, ignored -> 1
         );
 
         assertNull(view.getTrackedTileEntity(world, location));
@@ -205,7 +218,7 @@ class ChunkParserTest {
         Column column = new Column(0, 0, true, new BaseChunk[]{section}, tileEntities);
         BaseChunk[] originalSections = column.getChunks();
 
-        Column replacement = new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(view, world, column, 0);
+        Column replacement = new NonMutatingBlockChunkParser(RESOLVER).parse(view, world, column, 0, ignored -> 1);
 
         assertNull(replacement);
         assertSame(originalSections, column.getChunks());
@@ -226,8 +239,8 @@ class ChunkParserTest {
         Chunk_v1_18 nonMutatingSection = airSection();
         nonMutatingSection.set(3, 2, 1, 99);
         PacketEventsBlockView nonMutatingView = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
-        Column nonMutatingReplacement = new NonMutatingOcclusionChunkParser(RESOLVER, ignored -> 1).parse(
-                nonMutatingView, world, new Column(0, 0, true, new BaseChunk[]{nonMutatingSection}, new TileEntity[]{tile}), 0
+        Column nonMutatingReplacement = new NonMutatingOcclusionChunkParser(RESOLVER).parse(
+                nonMutatingView, world, new Column(0, 0, true, new BaseChunk[]{nonMutatingSection}, new TileEntity[]{tile}), 0, ignored -> 1
         );
         assertNull(nonMutatingReplacement);
         var nonMutatingTracked = nonMutatingView.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(3, 2, 1));
@@ -238,8 +251,8 @@ class ChunkParserTest {
         mutatingSection.set(3, 2, 1, 99);
         PacketEventsBlockView mutatingView = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
         mutatingView.applyTileEntityCheckMode(true, 0, unused -> {});
-        Column mutatingReplacement = new OcclusionChunkParser(RESOLVER, ignored -> 1).parse(
-                mutatingView, world, new Column(0, 0, true, new BaseChunk[]{mutatingSection}, new TileEntity[]{tile}), 0
+        Column mutatingReplacement = new OcclusionChunkParser(RESOLVER).parse(
+                mutatingView, world, new Column(0, 0, true, new BaseChunk[]{mutatingSection}, new TileEntity[]{tile}), 0, ignored -> 1
         );
         assertNotNull(mutatingReplacement);
         assertEquals(1, mutatingSection.getBlockId(3, 2, 1));
@@ -256,8 +269,8 @@ class ChunkParserTest {
         section.set(15, 15, 14, 99);
         TileEntity tile = new TileEntity((byte) (15 << 4 | 14), (short) -17, 0, null);
 
-        new NonMutatingBlockChunkParser(RESOLVER, ignored -> 1).parse(
-                view, world, new Column(-2, -3, true, new BaseChunk[]{section}, new TileEntity[]{tile}), -2
+        new NonMutatingBlockChunkParser(RESOLVER).parse(
+                view, world, new Column(-2, -3, true, new BaseChunk[]{section}, new TileEntity[]{tile}), -2, ignored -> 1
         );
 
         var tracked = view.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(-17, -17, -34));
@@ -278,8 +291,8 @@ class ChunkParserTest {
         TileEntity invalid = new TileEntity((byte) (3 << 4 | 3), (short) 2, 0, new NBTCompound());
         assertEquals(0, section.getBlockId(3, 2, 3));
 
-        Column replacement = new BlockChunkParser(RESOLVER, ignored -> 1).parse(
-                view, world, new Column(0, 0, true, new BaseChunk[]{section}, new TileEntity[]{managed, unmanaged, invalid}), 0
+        Column replacement = new BlockChunkParser(RESOLVER).parse(
+                view, world, new Column(0, 0, true, new BaseChunk[]{section}, new TileEntity[]{managed, unmanaged, invalid}), 0, ignored -> 1
         );
 
         assertNotNull(replacement);
@@ -297,8 +310,8 @@ class ChunkParserTest {
         NBTCompound legacyHeightmaps = new NBTCompound();
         PACKET_EVENTS_API.serverVersion = ServerVersion.V_1_21_4;
         Column legacy = hiddenTileColumn(legacyHeightmaps);
-        Column legacyReplacement = new BlockChunkParser(RESOLVER, ignored -> 1).parse(
-                enabledView(), world, legacy, 0
+        Column legacyReplacement = new BlockChunkParser(RESOLVER).parse(
+                enabledView(), world, legacy, 0, ignored -> 1
         );
         assertNotNull(legacyReplacement);
         assertSame(legacyHeightmaps, legacyReplacement.getHeightMaps());
@@ -306,8 +319,8 @@ class ChunkParserTest {
         Map<HeightmapType, long[]> modernHeightmaps = Map.of(HeightmapType.WORLD_SURFACE, new long[]{1L});
         PACKET_EVENTS_API.serverVersion = ServerVersion.V_1_21_5;
         Column modern = hiddenTileColumn(modernHeightmaps);
-        Column modernReplacement = new BlockChunkParser(RESOLVER, ignored -> 1).parse(
-                enabledView(), world, modern, 0
+        Column modernReplacement = new BlockChunkParser(RESOLVER).parse(
+                enabledView(), world, modern, 0, ignored -> 1
         );
         assertNotNull(modernReplacement);
         assertSame(modernHeightmaps, modernReplacement.getHeightmaps());

@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
 
 public abstract class PacketEventsBlockViewController implements PacketListener {
     private final BlockInfoResolver blockInfoResolver;
@@ -53,15 +54,15 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
         this.currentTickSupplier = currentTickSupplier;
         common = PacketEventsCommonViewController.get(currentTickSupplier);
         if (false/*trackAllBlocks*/) {
-            mutatingChunkParser = new BlockChunkParser(blockInfoResolver, this::getHiddenBlockId);
-            nonMutatingChunkParser = new NonMutatingBlockChunkParser(blockInfoResolver, this::getHiddenBlockId);
+            mutatingChunkParser = new BlockChunkParser(blockInfoResolver);
+            nonMutatingChunkParser = new NonMutatingBlockChunkParser(blockInfoResolver);
         } else {
-            mutatingChunkParser = new OcclusionChunkParser(blockInfoResolver, this::getHiddenBlockId);
-            nonMutatingChunkParser = new NonMutatingOcclusionChunkParser(blockInfoResolver, this::getHiddenBlockId);
+            mutatingChunkParser = new OcclusionChunkParser(blockInfoResolver);
+            nonMutatingChunkParser = new NonMutatingOcclusionChunkParser(blockInfoResolver);
         }
     }
 
-    protected abstract int getHiddenBlockId(int blockY);
+    protected abstract IntUnaryOperator getHiddenBlockIds(User viewer);
 
     @Override
     public void onPacketSend(PacketSendEvent event) {
@@ -110,7 +111,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
             handleSingleBlockChange(event, viewer, playerData, world, packet, tileChecksEnabled);
         } else if (event.getPacketType() == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
             WrapperPlayServerMultiBlockChange packet = new WrapperPlayServerMultiBlockChange(event);
-            handleMultiBlockChange(event, blockView, world, packet, playerData.playerLocation(), tileChecksEnabled);
+            handleMultiBlockChange(event, blockView, world, packet, playerData.playerLocation(), tileChecksEnabled, getHiddenBlockIds(viewer));
         } else if (event.getPacketType() == PacketType.Play.Server.BLOCK_ENTITY_DATA) {
             WrapperPlayServerBlockEntityData packet = new WrapperPlayServerBlockEntityData(event);
             ImmutableBlockSpatialImpl position = new ImmutableBlockSpatialImpl(packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ());
@@ -133,7 +134,8 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
         } else if (event.getPacketType() == PacketType.Play.Server.CHUNK_DATA) {
             WrapperPlayServerChunkData packet = new WrapperPlayServerChunkData(event);
             ChunkParser parser = tileChecksEnabled ? mutatingChunkParser : nonMutatingChunkParser;
-            @Nullable Column result = parser.parse(blockView, world, packet.getColumn(), playerData.nettyData().getCurrentWorldMinHeight() >> 4);
+            @Nullable Column result = parser.parse(blockView, world, packet.getColumn(),
+                    playerData.nettyData().getCurrentWorldMinHeight() >> 4, getHiddenBlockIds(viewer));
             if (result != null) {
                 packet.setColumn(result);
                 event.markForReEncode(true);
@@ -149,7 +151,8 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
         blockView.removeChunk(world, packet.getChunkX(), packet.getChunkZ());
     }
 
-    private void handleMultiBlockChange(PacketSendEvent event, BlockView blockView, UUID world, WrapperPlayServerMultiBlockChange packet, PlayerLocatable playerLocation, boolean tileChecksEnabled) {
+    private void handleMultiBlockChange(PacketSendEvent event, BlockView blockView, UUID world, WrapperPlayServerMultiBlockChange packet, PlayerLocatable playerLocation, boolean tileChecksEnabled,
+            IntUnaryOperator hiddenBlockIds) {
         MutableBlockSpatialImpl key = new MutableBlockSpatialImpl(0, 0, 0);
         for (WrapperPlayServerMultiBlockChange.EncodedBlock change : packet.getBlocks()) {
             char blockID = (char) change.getBlockId();
@@ -164,7 +167,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
                 } else if (state != null) {
                     boolean visible = state.visible();
                     if (!visible) {
-                        change.setBlockId(getHiddenBlockId(key.blockY()));
+                        change.setBlockId(hiddenBlockIds.applyAsInt(key.blockY()));
                         event.markForReEncode(true);
                     }
                     state.setClientVisible(visible);
@@ -233,7 +236,8 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
                     return;
                 }
                 if (state.clientVisible()) {
-                    viewer.writePacketSilently(getBlockChangeWith(tileEntity.blockX(), tileEntity.blockY(), tileEntity.blockZ(), getHiddenBlockId(tileEntity.blockY())));
+                    int blockId = getHiddenBlockIds(viewer).applyAsInt(tileEntity.blockY());
+                    viewer.writePacketSilently(getBlockChangeWith(tileEntity.blockX(), tileEntity.blockY(), tileEntity.blockZ(), blockId));
                     state.setClientVisible(false);
                 }
             }
@@ -290,7 +294,7 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
     private void sendHiddenBlock(User viewer, BlockSpatial location) {
         viewer.writePacketSilently(new WrapperPlayServerBlockChange(
                 new Vector3i(location.blockX(), location.blockY(), location.blockZ()),
-                getHiddenBlockId(location.blockY())
+                getHiddenBlockIds(viewer).applyAsInt(location.blockY())
         ));
     }
 
