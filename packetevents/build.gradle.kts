@@ -6,8 +6,6 @@
  * See README.md for warranty disclaimer and further information.
  */
 
-import org.gradle.api.file.FileCollection
-
 plugins {
     id("java")
 }
@@ -40,7 +38,6 @@ dependencies {
     testImplementation("com.github.retrooper:packetevents-api:2.12.0")
     testImplementation("net.kyori:adventure-api:4.25.0")
     testRuntimeOnly("org.spongepowered:configurate-core:4.2.0")
-    testRuntimeOnly(rootProject.extra["patchedConfigurateYaml"] as FileCollection)
 }
 
 tasks.test {

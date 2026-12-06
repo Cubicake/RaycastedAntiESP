@@ -7,13 +7,12 @@
  */
 
 import java.time.Instant
-import org.gradle.api.file.FileCollection
 
 plugins {
     id("java-library")
 }
 
-val patchedConfigurateYaml = rootProject.extra["patchedConfigurateYaml"] as FileCollection
+val patchedConfigurateYaml = files(rootProject.file("libraries/configurate-yaml/yaml-4.3.0-SNAPSHOT-cubi.jar"))
 
 repositories {
     mavenCentral()
@@ -23,7 +22,7 @@ repositories {
 
 dependencies {
     compileOnly("org.spongepowered:configurate-core:4.2.0")
-    compileOnly(patchedConfigurateYaml)
+    implementation(patchedConfigurateYaml)
     compileOnly("it.unimi.dsi:fastutil:8.5.18")
 
     implementation(project(":locatables"))
@@ -36,7 +35,6 @@ dependencies {
     testImplementation(project(":leafpile"))
     testImplementation(project(":logging"))
     testImplementation("org.spongepowered:configurate-core:4.2.0")
-    testImplementation(patchedConfigurateYaml)
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("it.unimi.dsi:fastutil:8.5.18")

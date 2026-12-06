@@ -1,0 +1,12 @@
+RaycastedAntiESP project code is licensed under AGPL-3.0-only.
+The full text is in META-INF/licenses/AGPL-3.0-only.txt.
+
+The bundled Configurate YAML fork and its bundled SnakeYAML are licensed
+under Apache-2.0. The full text is in META-INF/licenses/Apache-2.0.txt.
+
+The fork is based on SpongePowered Configurate, with changes by Tim203 and
+Cubicake. Source for the bundled version is available at
+https://github.com/Cubicake/Configurate/
+
+SnakeYAML includes URI escaping code, Copyright (c) 2008 Google Inc.,
+also licensed under Apache-2.0.
