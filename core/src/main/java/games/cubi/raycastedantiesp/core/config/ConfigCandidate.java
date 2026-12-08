@@ -2,6 +2,7 @@ package games.cubi.raycastedantiesp.core.config;
 
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.NodePath;
 import org.spongepowered.configurate.serialize.SerializationException;
 
@@ -12,10 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * A mutable configuration under preparation, separate from the active runtime snapshot.
- * Used only during a load or edit; ConfigManager owns synchronization, persistence, and publication.
+ * The caller controls synchronization, persistence, and publication.
  */
 public final class ConfigCandidate {
     private final CommentedConfigurationNode node;
@@ -62,58 +64,35 @@ public final class ConfigCandidate {
         dirty |= mergeMissing(defaults, node);
     }
 
-    public LoggingConfig parseLoggingConfig() {
-        return deserializeWithRepairs(NodePath.path("logging"), LoggingConfig.class);
-    }
-
-    public RootConfig parseReadyConfig() {
-        // Hiding sounds from hidden entities is currently unsupported; persist the false defaults.
-        for (String section : List.of("player", "entity")) {
-            repair(NodePath.path("checks", section, "hide-sounds-when-hidden"), "hiding sounds from hidden entities is currently unsupported");
-        }
-        int attemptsRemaining = Math.max(2, countLeaves(defaults) + 1);
+    /** Reads a value and repairs any violations reported by the validator using their paths from the root. */
+    public <T> T read(NodePath mappingPath, Class<T> type, Function<T, List<Violation>> validator) throws ConfigurateException {
+        int attemptsRemaining = Math.max(2, countLeaves(defaults.node(mappingPath.array())) + 1);
         while (attemptsRemaining-- > 0) {
-            RootConfig root = deserializeWithRepairs(NodePath.path(), RootConfig.class);
-            if (!RootConfig.CURRENT_VERSION.equals(root.configVersion())) {
-                throw ConfigMigration.unsupportedVersion(root.configVersion());
-            }
-            List<AbsoluteViolation> violations = validate(root);
+            T value = read(mappingPath, type);
+            List<Violation> violations = validator.apply(value);
             if (violations.isEmpty()) {
-                canonicalizeEnums(root);
-                return root;
+                return value;
             }
 
             boolean repaired = false;
-            for (AbsoluteViolation violation : violations) {
-                repaired |= repair(violation.path, violation.message);
+            for (Violation violation : violations) {
+                repaired |= repair(violation.path(), violation.reason());
             }
             if (!repaired) {
-                throw new ConfigLoadException("Configuration validation failed without a repairable default");
+                throw new ConfigurateException("Configuration validation failed without a repairable default");
             }
         }
-        throw new ConfigLoadException("Configuration could not be repaired after exhausting the available defaults");
+        throw new ConfigurateException("Configuration could not be repaired after exhausting the available defaults");
     }
 
-    private void canonicalizeEnums(RootConfig root) {
-        canonicalizeValue(NodePath.path("engine", "mode"), root.engineConfig().mode().getName());
-        canonicalizeValue(NodePath.path("block-processor", "mode"), root.blockProcessorConfig().mode().getName());
-    }
-
-    private void canonicalizeValue(NodePath path, String value) {
-        ConfigurationNode target = node.node(path.array());
-        if (!Objects.equals(target.raw(), value)) {
-            target.raw(value);
-            dirty = true;
-        }
-    }
-
-    private <T> T deserializeWithRepairs(NodePath mappingPath, Class<T> type) {
+    /** Deserializes a value, replacing invalid settings with their configured defaults when available. */
+    public <T> T read(NodePath mappingPath, Class<T> type) throws ConfigurateException {
         int attemptsRemaining = Math.max(1, countLeaves(defaults.node(mappingPath.array())) + 1);
         while (attemptsRemaining-- > 0) {
             try {
                 T value = node.node(mappingPath.array()).get(type);
                 if (value == null) {
-                    throw new ConfigLoadException("Configuration mapper returned null for " + pathToString(mappingPath));
+                    throw new ConfigurateException("Configuration mapper returned null for " + pathToString(mappingPath));
                 }
                 return value;
             } catch (SerializationException exception) {
@@ -123,22 +102,11 @@ public final class ConfigCandidate {
                     repaired |= repair(failurePath, failure.rawMessage());
                 }
                 if (!repaired) {
-                    throw new ConfigLoadException("Invalid configuration at " + pathToString(mappingPath), exception);
+                    throw new ConfigurateException("Invalid configuration at " + pathToString(mappingPath), exception);
                 }
             }
         }
-        throw new ConfigLoadException("Configuration at " + pathToString(mappingPath) + " could not be repaired");
-    }
-
-    private List<AbsoluteViolation> validate(RootConfig root) {
-        List<AbsoluteViolation> violations = new ArrayList<>();
-        if (!root.blockProcessorConfig().trackAllBlocks() && root.checksConfig().chunkSectionConfig().enabled()) {
-            violations.add(new AbsoluteViolation(
-                    NodePath.path("checks", "chunk-section", "enabled"),
-                    "must be false when block-processor.track-all-blocks is false"
-            ));
-        }
-        return violations;
+        throw new ConfigurateException("Configuration at " + pathToString(mappingPath) + " could not be repaired");
     }
 
     public boolean repair(NodePath failedPath, String reason) {
@@ -329,6 +297,6 @@ public final class ConfigCandidate {
         }
     }
 
-    private record AbsoluteViolation(NodePath path, String message) {
+    public record Violation(NodePath path, String reason) {
     }
 }

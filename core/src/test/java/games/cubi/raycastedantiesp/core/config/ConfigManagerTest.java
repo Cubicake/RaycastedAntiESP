@@ -97,6 +97,22 @@ class ConfigManagerTest {
     }
 
     @Test
+    void commandRepairsUnsupportedSoundSettingsBeforePublishing() throws IOException {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+
+        for (String section : List.of("player", "entity")) {
+            ConfigManager.SetConfigResult result = manager.setConfigValue("checks." + section + ".hide-sounds-when-hidden", "true");
+
+            assertTrue(result.success());
+            assertTrue(result.repaired());
+            assertEquals(false, loadNode().node("checks", section, "hide-sounds-when-hidden").raw());
+        }
+        assertFalse(manager.getPlayerConfig().hideSoundsWhenHidden());
+        assertFalse(manager.getEntityConfig().hideSoundsWhenHidden());
+    }
+
+    @Test
     void invalidValueAndCrossFieldViolationRepairOnlyTheirFields() throws IOException {
         ConfigManager manager = earlyManager();
         CommentedConfigurationNode node = loadNode();

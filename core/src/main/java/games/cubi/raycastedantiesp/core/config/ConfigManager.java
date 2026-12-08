@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -87,7 +88,7 @@ public class ConfigManager {
         }
 
         ConfigCandidate candidate = prepare();
-        RootConfig ready = candidate.parseReadyConfig();
+        RootConfig ready = parseReadyConfig(candidate);
         saveIfChanged(candidate);
 
         startupConfig = ready;
@@ -102,7 +103,7 @@ public class ConfigManager {
     public synchronized void load() {
         requireReady();
         ConfigCandidate candidate = prepare();
-        RootConfig ready = candidate.parseReadyConfig();
+        RootConfig ready = parseReadyConfig(candidate);
         saveIfChanged(candidate);
         configNode = candidate.node();
         logRepairs(candidate.repairs());
@@ -191,7 +192,7 @@ public class ConfigManager {
         candidate.mergeDefaults();
         RootConfig ready;
         try {
-            ready = candidate.parseReadyConfig();
+            ready = parseReadyConfig(candidate);
             validateReload(ready);
         } catch (RestartRequiredException e) {
             if (!allowRestartRequired) {
@@ -265,7 +266,12 @@ public class ConfigManager {
 
     void loadLoggingConfig() {
         ConfigCandidate candidate = prepare();
-        LoggingConfig logging = candidate.parseLoggingConfig();
+        LoggingConfig logging;
+        try {
+            logging = candidate.read(NodePath.path("logging"), LoggingConfig.class);
+        } catch (ConfigurateException e) {
+            throw new ConfigLoadException(e.rawMessage(), e);
+        }
         saveIfChanged(candidate);
         configNode = candidate.node();
         ACTIVE_STATE.setRelease(this, new ActiveState(logging, null));
@@ -274,6 +280,45 @@ public class ConfigManager {
 
     private ConfigCandidate prepare() {
         return new ConfigCandidate(configFile.load(), configFile.createDefaultNode(), ConfigMigration::migrate, ConfigMapping::removeDuplicateHeader);
+    }
+
+    private RootConfig parseReadyConfig(ConfigCandidate candidate) {
+        // Hiding sounds from hidden entities is currently unsupported.
+        for (String section : List.of("player", "entity")) {
+            candidate.repair(NodePath.path("checks", section, "hide-sounds-when-hidden"), "hiding sounds from hidden entities is currently unsupported");
+        }
+
+        RootConfig root;
+        try {
+            root = candidate.read(NodePath.path(), RootConfig.class, this::validateConfig);
+        } catch (ConfigurateException e) {
+            throw new ConfigLoadException(e.rawMessage(), e);
+        }
+
+        canonicalizeValue(candidate, NodePath.path("engine", "mode"), root.engineConfig().mode().getName());
+        canonicalizeValue(candidate, NodePath.path("block-processor", "mode"), root.blockProcessorConfig().mode().getName());
+        return root;
+    }
+
+    private List<ConfigCandidate.Violation> validateConfig(RootConfig root) {
+        if (!RootConfig.CURRENT_VERSION.equals(root.configVersion())) {
+            throw ConfigMigration.unsupportedVersion(root.configVersion());
+        }
+        if (!root.blockProcessorConfig().trackAllBlocks() && root.checksConfig().chunkSectionConfig().enabled()) {
+            return List.of(new ConfigCandidate.Violation(
+                    NodePath.path("checks", "chunk-section", "enabled"),
+                    "must be false when block-processor.track-all-blocks is false"
+            ));
+        }
+        return List.of();
+    }
+
+    private void canonicalizeValue(ConfigCandidate candidate, NodePath path, String value) {
+        ConfigurationNode target = candidate.node().node(path.array());
+        if (!Objects.equals(target.raw(), value)) {
+            target.raw(value);
+            candidate.markDirty();
+        }
     }
 
     private void saveIfChanged(ConfigCandidate candidate) {
