@@ -8,3 +8,6 @@
 [submodule "locatables"]
 	path = locatables
 	url = https://github.com/Cubicake/Locatables.git
+[submodule "reconfigurate"]
+	path = reconfigurate
+	url = https://github.com/Cubicake/Reconfigurate.git

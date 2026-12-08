@@ -142,6 +142,7 @@ tasks.shadowJar {
     dependencies {
         include(project(":logging"))
         include(project(":locatables"))
+        include(project(":reconfigurate"))
         include(project(":core"))
         include(project(":packetevents"))
 
