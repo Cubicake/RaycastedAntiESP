@@ -1,5 +1,6 @@
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.annotations.RestartRequired;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.BasicConfigurationNode;
 import org.spongepowered.configurate.CommentedConfigurationNode;

@@ -2,6 +2,8 @@ package games.cubi.raycastedantiesp.core.config;
 
 import games.cubi.raycastedantiesp.core.config.engine.EngineMode;
 import games.cubi.raycastedantiesp.core.config.raycast.BlockSelector;
+import games.cubi.reconfigurate.annotations.ConfigRange;
+import games.cubi.reconfigurate.annotations.ListEntryComments;
 import games.cubi.utils.events.CubiKey;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.configurate.CommentedConfigurationNode;

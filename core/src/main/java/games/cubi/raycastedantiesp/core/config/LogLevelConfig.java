@@ -1,5 +1,6 @@
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.annotations.ConfigRange;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 

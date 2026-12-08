@@ -14,12 +14,12 @@ import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
 /** Owns YAML loading, default-node creation, and replacement of config.yml through a temporary file. */
-final class ConfigFile {
+public final class ConfigFile {
     private final Path dataFolder;
     private final Path configPath;
     private final YamlConfigurationLoader loader;
 
-    ConfigFile(Path dataFolder) {
+    public ConfigFile(Path dataFolder) {
         this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
         configPath = dataFolder.resolve("config.yml");
         loader = createLoader(configPath);

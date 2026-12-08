@@ -8,8 +8,8 @@
 
 package games.cubi.raycastedantiesp.core.config.raycast;
 
-import games.cubi.raycastedantiesp.core.config.ListEntryComments;
-import games.cubi.raycastedantiesp.core.config.RestartRequired;
+import games.cubi.reconfigurate.annotations.ListEntryComments;
+import games.cubi.reconfigurate.annotations.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
