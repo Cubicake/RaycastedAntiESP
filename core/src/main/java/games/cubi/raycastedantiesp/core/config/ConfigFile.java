@@ -1,5 +1,6 @@
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.ConfigLoadException;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.loader.HeaderMode;
 import org.spongepowered.configurate.serialize.SerializationException;

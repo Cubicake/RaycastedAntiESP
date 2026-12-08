@@ -1,5 +1,6 @@
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.ConfigLoadException;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
