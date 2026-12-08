@@ -273,7 +273,7 @@ public class ConfigManager {
     }
 
     private ConfigCandidate prepare() {
-        return new ConfigCandidate(configFile.load(), configFile.createDefaultNode());
+        return new ConfigCandidate(configFile.load(), configFile.createDefaultNode(), ConfigMigration::migrate, ConfigMapping::removeDuplicateHeader);
     }
 
     private void saveIfChanged(ConfigCandidate candidate) {

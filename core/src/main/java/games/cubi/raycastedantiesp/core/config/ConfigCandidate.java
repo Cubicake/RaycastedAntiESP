@@ -17,49 +17,56 @@ import java.util.Objects;
  * A mutable configuration under preparation, separate from the active runtime snapshot.
  * Used only during a load or edit; ConfigManager owns synchronization, persistence, and publication.
  */
-final class ConfigCandidate {
+public final class ConfigCandidate {
     private final CommentedConfigurationNode node;
     private final CommentedConfigurationNode defaults;
     private final List<Repair> repairs = new ArrayList<>();
     private boolean dirty;
 
-    ConfigCandidate(CommentedConfigurationNode node, CommentedConfigurationNode defaults) {
+    @FunctionalInterface
+    public interface Migration {
+        /** Applies the migration and returns whether it changed the node. */
+        boolean apply(CommentedConfigurationNode node);
+    }
+
+    public ConfigCandidate(CommentedConfigurationNode node, CommentedConfigurationNode defaults, Migration... migrations) {
         this.node = node;
         this.defaults = defaults;
-        dirty |= ConfigMigration.migrate(node);
-        dirty |= ConfigMapping.removeDuplicateHeader(node);
+        for (Migration migration : migrations) {
+            dirty |= migration.apply(node);
+        }
         mergeDefaults();
     }
 
-    CommentedConfigurationNode node() {
+    public CommentedConfigurationNode node() {
         return node;
     }
 
-    List<Repair> repairs() {
+    public List<Repair> repairs() {
         return repairs;
     }
 
-    boolean isDirty() {
+    public boolean isDirty() {
         return dirty;
     }
 
-    void markDirty() {
+    public void markDirty() {
         dirty = true;
     }
 
-    boolean hasDefault(NodePath path) {
+    public boolean hasDefault(NodePath path) {
         return !defaults.node(path.array()).virtual();
     }
 
-    void mergeDefaults() {
+    public void mergeDefaults() {
         dirty |= mergeMissing(defaults, node);
     }
 
-    LoggingConfig parseLoggingConfig() {
+    public LoggingConfig parseLoggingConfig() {
         return deserializeWithRepairs(NodePath.path("logging"), LoggingConfig.class);
     }
 
-    RootConfig parseReadyConfig() {
+    public RootConfig parseReadyConfig() {
         // Hiding sounds from hidden entities is currently unsupported; persist the false defaults.
         for (String section : List.of("player", "entity")) {
             repair(NodePath.path("checks", section, "hide-sounds-when-hidden"), "hiding sounds from hidden entities is currently unsupported");
@@ -134,7 +141,7 @@ final class ConfigCandidate {
         return violations;
     }
 
-    boolean repair(NodePath failedPath, String reason) {
+    public boolean repair(NodePath failedPath, String reason) {
         NodePath repairPath = findRepairPath(failedPath);
         if (repairPath == null) {
             return false;
@@ -312,12 +319,12 @@ final class ConfigCandidate {
         return result.toString();
     }
 
-    record Repair(NodePath path, String reason, Object defaultValue) {
-        Repair {
+    public record Repair(NodePath path, String reason, Object defaultValue) {
+        public Repair {
             path = path.copy();
         }
 
-        String pathString() {
+        public String pathString() {
             return pathToString(path);
         }
     }
