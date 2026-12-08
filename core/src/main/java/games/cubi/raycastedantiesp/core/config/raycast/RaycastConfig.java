@@ -8,7 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config.raycast;
 
-import games.cubi.raycastedantiesp.core.config.Config;
+import games.cubi.reconfigurate.Config;
 
 public interface RaycastConfig extends Config {
     RaycastSettings raycastSettings();

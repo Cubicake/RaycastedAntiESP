@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.Config;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 

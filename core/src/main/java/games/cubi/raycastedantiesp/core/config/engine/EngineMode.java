@@ -8,7 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config.engine;
 
-import games.cubi.raycastedantiesp.core.config.ConfigEnum;
+import games.cubi.reconfigurate.ConfigEnum;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

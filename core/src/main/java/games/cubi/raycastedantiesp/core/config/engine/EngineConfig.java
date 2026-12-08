@@ -8,7 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config.engine;
 
-import games.cubi.raycastedantiesp.core.config.Config;
+import games.cubi.reconfigurate.Config;
 import games.cubi.reconfigurate.annotations.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;

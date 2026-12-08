@@ -1,5 +1,6 @@
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.Config;
 import games.cubi.reconfigurate.annotations.RestartRequired;
 import games.cubi.utils.events.CubiKey;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;

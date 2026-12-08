@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.core.config;
 
+import games.cubi.reconfigurate.ConfigEnum;
 import org.jetbrains.annotations.Nullable;
 
 public enum BlockProcessorMode implements ConfigEnum {
