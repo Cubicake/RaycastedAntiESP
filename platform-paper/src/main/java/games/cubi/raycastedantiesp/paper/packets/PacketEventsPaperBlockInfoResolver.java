@@ -44,7 +44,14 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
         Map<Integer, Boolean> managedTileEntity = new HashMap<>(111000);
         int iterator = 0;
         while (run) {
-            BlockData blockData = SpigotConversionUtil.toBukkitBlockData(WrappedBlockState.getByGlobalId(iterator));
+            WrappedBlockState wrappedState;
+            try {
+                wrappedState = WrappedBlockState.getByGlobalId(iterator);
+            } catch (ArrayIndexOutOfBoundsException endOfTable) {
+                // PacketEvents 2.15+ throws once the ID passes the end of its block state table, rather than returning air
+                break;
+            }
+            BlockData blockData = SpigotConversionUtil.toBukkitBlockData(wrappedState);
             if (blockData == null) {
                 Logger.warning("Material for block state ID " + iterator + " is null, stopping iteration. This is not expected to happen.", 5, PacketEventsPaperBlockInfoResolver.class);
                 run = false;

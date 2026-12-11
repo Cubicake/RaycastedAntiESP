@@ -111,7 +111,7 @@ tasks {
             //languageVersion.set(paperRunJavaVersion.map(JavaLanguageVersion::of))
             languageVersion.set(JavaLanguageVersion.of(25))
         }
-        minecraftVersion("26.1.2")
+        minecraftVersion("26.4")
         //minecraftVersion("1.21.11")
         jvmArgs("-Xms4G", "-Xmx4G", "-Dcom.mojang.eula.agree=true")
     }
