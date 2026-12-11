@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":locatables"))
     implementation(project(":logging"))
     implementation(project(":core"))
+    implementation(project(":reconfigurate"))
 
     compileOnly(project(":leafpile"))
 

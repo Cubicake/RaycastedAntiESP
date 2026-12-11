@@ -43,6 +43,7 @@ dependencies {
     implementation(project(":locatables"))
     implementation(project(":logging"))
     implementation(project(":core"))
+    implementation(project(":reconfigurate"))
     implementation(project(":packetevents"))
 
     testImplementation(platform("org.junit:junit-bom:5.10.2"))

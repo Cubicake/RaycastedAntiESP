@@ -104,6 +104,11 @@ public class PaperLoggerAdapter implements PlatformLogger {
         warning(PlatformLogger.processThrowable(throwable), level, source);
     }
 
+    @Override
+    public boolean debug() {
+        return true; // debug(String) is always visible, so debug logging is always enabled
+    }
+
     @Deprecated @Override
     public void debug(String message) {
         forwardLog(message, Level.INFO, 10);
