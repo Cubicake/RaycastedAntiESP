@@ -10,6 +10,7 @@ package games.cubi.raycastedantiesp.packetevents.viewcontrollers;
 
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
+import games.cubi.raycastedantiesp.core.players.NettyData;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.core.players.PlayerLocatable;
 import games.cubi.raycastedantiesp.core.players.PlayerLocatableImpl;
@@ -31,7 +32,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PEEntityStateReconciliationTaskTest {
     private static final UUID WORLD = UUID.randomUUID();
@@ -143,6 +146,101 @@ class PEEntityStateReconciliationTaskTest {
         playerData.nettyData().evictOldPendingPostSpawnTasks(EntitySpawnTask.TICKS_BEFORE_EVICTION);
 
         assertNull(playerData.nettyData().consumePendingPostSpawnTasksForEntity(entityID));
+    }
+
+    @Test
+    void unknownEntityIsNotRecentlyDestroyed() {
+        NettyData nettyData = nettyData();
+
+        assertFalse(nettyData.isRecentlyDestroyed(99, 100));
+    }
+
+    @Test
+    void destroyedEntityIsRecentlyDestroyedUntilExpiry() {
+        NettyData nettyData = nettyData();
+        int destroyedTick = 100;
+
+        nettyData.recordDestroyedEntity(99, destroyedTick);
+
+        assertTrue(nettyData.isRecentlyDestroyed(99, destroyedTick));
+        assertTrue(nettyData.isRecentlyDestroyed(99, destroyedTick + NettyData.DESTROYED_ENTITY_EXPIRY_TICKS - 1));
+        assertFalse(nettyData.isRecentlyDestroyed(99, destroyedTick + NettyData.DESTROYED_ENTITY_EXPIRY_TICKS));
+    }
+
+    @Test
+    void expiredEntryIsRemovedWhenLookedUp() {
+        NettyData nettyData = nettyData();
+        nettyData.recordDestroyedEntity(99, 100);
+
+        assertFalse(nettyData.isRecentlyDestroyed(99, 100 + NettyData.DESTROYED_ENTITY_EXPIRY_TICKS));
+        assertFalse(nettyData.isRecentlyDestroyed(99, 101));
+    }
+
+    @Test
+    void tickBeforeDestructionIsTreatedAsExpired() {
+        NettyData nettyData = nettyData();
+        nettyData.recordDestroyedEntity(99, 100);
+
+        assertFalse(nettyData.isRecentlyDestroyed(99, 50));
+    }
+
+    @Test
+    void forgettingAnEntityRemovesIt() {
+        NettyData nettyData = nettyData();
+        nettyData.recordDestroyedEntity(99, 100);
+
+        nettyData.forgetDestroyedEntity(99);
+
+        assertFalse(nettyData.isRecentlyDestroyed(99, 100));
+    }
+
+    @Test
+    void oldestEntriesAreDroppedOnceTheLimitIsReached() {
+        NettyData nettyData = nettyData();
+        int tick = 100;
+        int overflow = 5;
+        int total = NettyData.MAX_RECENTLY_DESTROYED_ENTITIES + overflow;
+
+        for (int entityID = 0; entityID < total; entityID++) {
+            nettyData.recordDestroyedEntity(entityID, tick);
+        }
+
+        for (int entityID = 0; entityID < overflow; entityID++) {
+            assertFalse(nettyData.isRecentlyDestroyed(entityID, tick), "oldest entity " + entityID + " should have been dropped");
+        }
+        for (int entityID = overflow; entityID < total; entityID++) {
+            assertTrue(nettyData.isRecentlyDestroyed(entityID, tick), "newest entity " + entityID + " should still be remembered");
+        }
+    }
+
+    @Test
+    void destroyingTheSameEntityAgainMakesItTheNewest() {
+        NettyData nettyData = nettyData();
+        int tick = 100;
+        for (int entityID = 0; entityID < NettyData.MAX_RECENTLY_DESTROYED_ENTITIES; entityID++) {
+            nettyData.recordDestroyedEntity(entityID, tick);
+        }
+
+        nettyData.recordDestroyedEntity(0, tick); // 0 was the oldest, now it is the newest
+        nettyData.recordDestroyedEntity(1000, tick); // forces one eviction, which must be entity 1 and not entity 0
+
+        assertTrue(nettyData.isRecentlyDestroyed(0, tick));
+        assertFalse(nettyData.isRecentlyDestroyed(1, tick));
+        assertTrue(nettyData.isRecentlyDestroyed(1000, tick));
+    }
+
+    @Test
+    void clearingReconciliationStateForgetsDestroyedEntities() {
+        NettyData nettyData = nettyData();
+        nettyData.recordDestroyedEntity(99, 100);
+
+        nettyData.clearPendingReconciliationState();
+
+        assertFalse(nettyData.isRecentlyDestroyed(99, 100));
+    }
+
+    private NettyData nettyData() {
+        return playerData().nettyData();
     }
 
     private PlayerData playerData() {
