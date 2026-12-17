@@ -4,6 +4,7 @@ import games.cubi.raycastedantiesp.core.config.engine.EngineMode;
 import games.cubi.raycastedantiesp.core.config.raycast.BlockSelector;
 import games.cubi.reconfigurate.annotations.ListEntryComments;
 import games.cubi.utils.events.CubiKey;
+import org.geysermc.configurate.yaml.YamlConfigurationLoader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.spongepowered.configurate.CommentedConfigurationNode;
@@ -12,7 +13,6 @@ import org.spongepowered.configurate.NodePath;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.serialize.SerializationException;
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.io.IOException;
 import java.nio.file.Path;

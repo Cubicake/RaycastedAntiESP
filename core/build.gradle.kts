@@ -12,17 +12,17 @@ plugins {
     id("java-library")
 }
 
-val patchedConfigurateYaml = files(rootProject.file("libraries/configurate-yaml/yaml-4.3.0-SNAPSHOT-cubi.jar"))
-
 repositories {
     mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/") {
+        content { includeGroup("org.geysermc.configurate") }
+    }
     maven { url = uri("https://repo.codemc.io/repository/maven-releases/") }
     maven { url = uri("https://repo.codemc.io/repository/maven-snapshots/") }
 }
 
 dependencies {
     compileOnly("org.spongepowered:configurate-core:4.2.0")
-    implementation(patchedConfigurateYaml)
     compileOnly("it.unimi.dsi:fastutil:8.5.18")
 
     implementation(project(":locatables"))
@@ -36,6 +36,9 @@ dependencies {
     testImplementation(project(":leafpile"))
     testImplementation(project(":logging"))
     testImplementation("org.spongepowered:configurate-core:4.2.0")
+    testImplementation("org.geysermc.configurate:configurate-yaml:4.3.0") {
+        isTransitive = false
+    }
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("it.unimi.dsi:fastutil:8.5.18")

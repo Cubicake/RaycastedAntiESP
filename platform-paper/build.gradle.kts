@@ -158,10 +158,6 @@ tasks.shadowJar {
         "org.bstats",
         "games.cubi.libs.raycastedantiesp.bstats"
     )
-    relocate(
-        "org.spongepowered.configurate.yaml",
-        "games.cubi.libs.raycastedantiesp.configurate.yaml"
-    )
     minimize {} // get rid of leafpile bloat
     archiveBaseName.set("RaycastedAntiESP")
     archiveClassifier.set("")

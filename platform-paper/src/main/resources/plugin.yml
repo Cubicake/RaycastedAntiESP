@@ -1,6 +1,7 @@
 name: RaycastedAntiESP
 version: ${version}
 main: games.cubi.raycastedantiesp.paper.RaycastedAntiESP
+paper-plugin-loader: games.cubi.raycastedantiesp.paper.ConfiguratePluginLoader
 api-version: '1.21.4'
 prefix: RaycastedAntiESP
 authors: [ _Cubicake ]
