@@ -11,6 +11,7 @@ import org.spongepowered.configurate.transformation.MoveStrategy;
 /** Upgrades supported on-disk schemas before defaults are merged or objects are mapped. */
 final class ConfigMigration {
     private static final String PREVIOUS_CONFIG_VERSION = "2.0";
+    private static final String LEGACY_HEADER = "An explanation of this configuration file and what the options do can be found at https://raycastedantiesp.cubi.games/config/";
     private static final ConfigurationTransformation VERSION_2_1_TRANSFORMATION = createVersion21Transformation();
 
     private ConfigMigration() {
@@ -47,6 +48,26 @@ final class ConfigMigration {
                 "Unsupported config-version '" + version + "'. RaycastedAntiESP requires config-version '"
                         + RootConfig.CURRENT_VERSION + "'."
         );
+    }
+
+    static boolean removeDuplicateHeader(CommentedConfigurationNode node) {
+        // Without a blank line, the legacy YAML header is loaded as a comment on config-version.
+        CommentedConfigurationNode version = node.node("config-version");
+        String comment = version.comment();
+        if (comment == null) {
+            return false;
+        }
+        var lines = comment.lines().toList();
+        var remaining = lines.stream().filter(line -> {
+            String normalized = line.strip().replace("https\\://", "https://");
+            return !LEGACY_HEADER.equals(normalized) && !ConfigMapping.HEADER.equals(normalized);
+        }).toList();
+        if (remaining.size() == lines.size()) {
+            return false;
+        }
+        String retainedComment = String.join("\n", remaining);
+        version.comment(retainedComment.isBlank() ? null : retainedComment);
+        return true;
     }
 
     private static ConfigurationTransformation createVersion21Transformation() {

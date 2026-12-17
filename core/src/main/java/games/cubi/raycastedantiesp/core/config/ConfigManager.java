@@ -16,24 +16,23 @@ import games.cubi.raycastedantiesp.core.config.raycast.PlayerConfig;
 import games.cubi.raycastedantiesp.core.config.raycast.SoundEffectsConfig;
 import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig;
 import games.cubi.reconfigurate.ConfigCandidate;
+import games.cubi.reconfigurate.ConfigFile;
 import games.cubi.reconfigurate.ConfigLoadException;
+import games.cubi.reconfigurate.ConfigValues;
+import games.cubi.reconfigurate.RestartRequiredOptions;
 import games.cubi.utils.VarHandler;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.NodePath;
 import org.spongepowered.configurate.serialize.SerializationException;
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.lang.invoke.VarHandle;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -45,6 +44,7 @@ public class ConfigManager {
     private static final VarHandle INSTANCE = VarHandler.$tatic(ConfigManager.class, "instance", ConfigManager.class);
 
     private final ConfigFile configFile;
+    private final RestartRequiredOptions<RootConfig> restartRequired;
 
     private volatile ActiveState activeState = new ActiveState(LoggingConfig.DEFAULT, null);
     private static final VarHandle ACTIVE_STATE = VarHandler.get(ConfigManager.class, "activeState", ActiveState.class);
@@ -52,7 +52,8 @@ public class ConfigManager {
     private CommentedConfigurationNode configNode;
 
     ConfigManager(Path dataFolder) {
-        configFile = new ConfigFile(dataFolder);
+        configFile = ConfigFile.yaml(dataFolder.resolve("config.yml"), ConfigMapping.options());
+        restartRequired = new RestartRequiredOptions<>(RootConfig.class, ConfigMapping.mapper(), ConfigMapping.options());
     }
 
     public static synchronized ConfigManager initialiseConfigManager(Path dataFolder) {
@@ -122,7 +123,7 @@ public class ConfigManager {
         }
 
         try {
-            Object parsedValue = parseRawValue(rawValue);
+            Object parsedValue = ConfigValues.parseYaml(rawValue, ConfigMapping.options());
             target.set(parsedValue);
             candidate.markDirty();
             NodePath targetPath = NodePath.path((Object[]) path.split("\\."));
@@ -162,7 +163,7 @@ public class ConfigManager {
 
         Object parsedValue;
         try {
-            parsedValue = parseRawValue(rawValue);
+            parsedValue = ConfigValues.parseYaml(rawValue, ConfigMapping.options());
         } catch (ConfigurateException e) {
             return SetConfigResult.invalid("Invalid YAML value: " + rawValue);
         }
@@ -261,9 +262,7 @@ public class ConfigManager {
 
     public synchronized Map<String, Object> getConfigValues() {
         requireReady();
-        Map<String, Object> values = new LinkedHashMap<>();
-        collectConfigValues(configNode, "", values);
-        return Collections.unmodifiableMap(values);
+        return ConfigValues.flatten(configNode);
     }
 
     void loadLoggingConfig() {
@@ -281,7 +280,13 @@ public class ConfigManager {
     }
 
     private ConfigCandidate prepare() {
-        return new ConfigCandidate(configFile.load(), configFile.createDefaultNode(), ConfigMigration::migrate, ConfigMapping::removeDuplicateHeader);
+        return new ConfigCandidate(configFile.load(), createDefaultNode(), ConfigMigration::migrate, ConfigMigration::removeDuplicateHeader);
+    }
+
+    CommentedConfigurationNode createDefaultNode() {
+        CommentedConfigurationNode defaults = configFile.createDefaultNode(RootConfig.class, RootConfig.DEFAULT);
+        restartRequired.addComments(defaults);
+        return defaults;
     }
 
     private RootConfig parseReadyConfig(ConfigCandidate candidate) {
@@ -297,8 +302,8 @@ public class ConfigManager {
             throw new ConfigLoadException(e.rawMessage(), e);
         }
 
-        canonicalizeValue(candidate, NodePath.path("engine", "mode"), root.engineConfig().mode().getName());
-        canonicalizeValue(candidate, NodePath.path("block-processor", "mode"), root.blockProcessorConfig().mode().getName());
+        candidate.setRaw(NodePath.path("engine", "mode"), root.engineConfig().mode().getName());
+        candidate.setRaw(NodePath.path("block-processor", "mode"), root.blockProcessorConfig().mode().getName());
         return root;
     }
 
@@ -315,32 +320,17 @@ public class ConfigManager {
         return List.of();
     }
 
-    private void canonicalizeValue(ConfigCandidate candidate, NodePath path, String value) {
-        ConfigurationNode target = candidate.node().node(path.array());
-        if (!Objects.equals(target.raw(), value)) {
-            target.raw(value);
-            candidate.markDirty();
-        }
-    }
-
     private void saveIfChanged(ConfigCandidate candidate) {
         if (candidate.isDirty()) {
             configFile.save(candidate.node());
         }
     }
 
-    private Object parseRawValue(String rawValue) throws ConfigurateException {
-        ConfigurationNode parsed = YamlConfigurationLoader.builder()
-                .defaultOptions(ConfigMapping.options())
-                .buildAndLoadString("value: " + rawValue);
-        return parsed.node("value").raw();
-    }
-
     private void validateReload(RootConfig next) {
         if (startupConfig == null) {
             return;
         }
-        String changedPath = RestartRequiredOptions.firstChanged(startupConfig, next);
+        String changedPath = restartRequired.firstChanged(startupConfig, next);
         if (changedPath != null) {
             throw new RestartRequiredException(changedPath + " cannot be changed without a restart.");
         }
@@ -366,23 +356,6 @@ public class ConfigManager {
     private String displayValue(Object value) {
         String displayed = String.valueOf(value);
         return displayed.length() <= 160 ? displayed : displayed.substring(0, 157) + "...";
-    }
-
-    private void collectConfigValues(ConfigurationNode node, String path, Map<String, Object> values) {
-        if (node.childrenMap().isEmpty() && node.childrenList().isEmpty()) {
-            if (!path.isEmpty() && !node.virtual()) {
-                values.put(path, node.raw());
-            }
-            return;
-        }
-        if (!node.childrenList().isEmpty()) {
-            values.put(path, node.childrenList().stream().map(ConfigurationNode::raw).toList());
-            return;
-        }
-        for (Map.Entry<Object, ? extends ConfigurationNode> entry : node.childrenMap().entrySet()) {
-            String key = String.valueOf(entry.getKey());
-            collectConfigValues(entry.getValue(), path.isEmpty() ? key : path + "." + key, values);
-        }
     }
 
     private ConfigurationNode node(ConfigurationNode root, String path) {

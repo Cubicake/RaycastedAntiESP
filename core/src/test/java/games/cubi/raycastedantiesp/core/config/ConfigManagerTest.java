@@ -574,7 +574,7 @@ class ConfigManagerTest {
     }
 
     private CommentedConfigurationNode defaultNode() {
-        return new ConfigFile(directory).createDefaultNode();
+        return new ConfigManager(directory).createDefaultNode();
     }
 
     private CommentedConfigurationNode loadNode() throws IOException {

@@ -26,7 +26,7 @@ dependencies {
     compileOnly("it.unimi.dsi:fastutil:8.5.18")
 
     implementation(project(":locatables"))
-    implementation(project(":reconfigurate"))
+    api(project(":reconfigurate"))
 
     compileOnly(project(":leafpile"))
     compileOnly(project(":logging"))
