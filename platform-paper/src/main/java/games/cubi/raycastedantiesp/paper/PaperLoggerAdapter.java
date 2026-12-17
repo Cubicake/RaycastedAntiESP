@@ -110,6 +110,13 @@ public class PaperLoggerAdapter implements PlatformLogger {
     }
 
     @Override
+    public boolean debug() {
+        LoggingConfig logging = ConfigManager.getLoggingConfigOrDefault();
+        LogLevelConfig levelConfig = logging.forSeverity(LoggingConfig.Severity.INFO);
+        return levelConfig.level() >= 10 || LOG_TO_FILE;
+    }
+
+    @Override
     public void error(Throwable throwable, @Range(from = 1, to = 10) int level, Class<?>... source) {
         error(PlatformLogger.processThrowable(throwable), level, source);
     }
