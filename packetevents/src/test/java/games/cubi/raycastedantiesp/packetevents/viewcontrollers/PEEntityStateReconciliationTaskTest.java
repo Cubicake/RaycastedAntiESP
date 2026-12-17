@@ -8,6 +8,7 @@
 
 package games.cubi.raycastedantiesp.packetevents.viewcontrollers;
 
+import com.github.retrooper.packetevents.util.Vector3d;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
@@ -77,7 +78,7 @@ class PEEntityStateReconciliationTaskTest {
         playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.teleport(
                 playerData, entityID, 100, 200, 300, 30, 40, 1, 2, 3, false, 3));
         playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.positionSync(
-                playerData, entityID, 400, 500, 600, 50, 60, 4, 5, 6, true, 4));
+                playerData, entityID, new PEPositionSync(new Vector3d(400, 500, 600), 50, 60, true, new Vector3d(4, 5, 6), null), 4));
         playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.rotation(
                 playerData, entityID, 70, 80, false, 5));
         playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.headLook(

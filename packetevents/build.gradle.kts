@@ -15,6 +15,9 @@ version = "unspecified"
 
 repositories {
     mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/") {
+        content { includeGroup("org.geysermc.configurate") }
+    }
     maven { url = uri("https://repo.codemc.io/repository/maven-releases/") }
     maven { url = uri("https://repo.codemc.io/repository/maven-snapshots/") }
 }
@@ -26,7 +29,7 @@ dependencies {
 
     compileOnly(project(":leafpile"))
 
-    compileOnly("com.github.retrooper:packetevents-api:2.12.0")
+    compileOnly("com.github.retrooper:packetevents-api:2.15.1")
     compileOnly("it.unimi.dsi:fastutil:8.5.18")
     compileOnly("org.jetbrains:annotations:24.0.1")
 
@@ -35,9 +38,18 @@ dependencies {
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(project(":leafpile"))
-    testImplementation("com.github.retrooper:packetevents-api:2.12.0")
+    testImplementation("com.github.retrooper:packetevents-api:2.15.1")
+    testImplementation("com.github.retrooper:packetevents-netty-common:2.15.1") {
+        isTransitive = false
+    }
     testImplementation("net.kyori:adventure-api:4.25.0")
+    testRuntimeOnly("net.kyori:adventure-nbt:4.25.0")
+    testRuntimeOnly("com.google.code.gson:gson:2.11.0")
+    testImplementation("io.netty:netty-transport:4.1.115.Final")
     testRuntimeOnly("org.spongepowered:configurate-core:4.2.0")
+    testRuntimeOnly("org.geysermc.configurate:configurate-yaml:4.3.0") {
+        isTransitive = false
+    }
 }
 
 tasks.test {

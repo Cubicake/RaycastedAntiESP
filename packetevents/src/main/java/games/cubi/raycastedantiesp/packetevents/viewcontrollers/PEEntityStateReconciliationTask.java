@@ -46,10 +46,8 @@ final class PEEntityStateReconciliationTask extends BaseEntitySpawnTask {
                 PacketEventsEntityViewController.applyTeleport(entity, x, y, z, yaw, pitch, velocityX, velocityY, velocityZ, onGround), submittedTick);
     }
 
-    static PEEntityStateReconciliationTask positionSync(PlayerData playerData, int entityID, double x, double y, double z, float yaw, float pitch,
-                                                        double velocityX, double velocityY, double velocityZ, boolean onGround, int submittedTick) {
-        return new PEEntityStateReconciliationTask(playerData, entityID, "position sync", entity ->
-                PacketEventsEntityViewController.applyPositionSync(entity, x, y, z, yaw, pitch, velocityX, velocityY, velocityZ, onGround), submittedTick);
+    static PEEntityStateReconciliationTask positionSync(PlayerData playerData, int entityID, PEPositionSync sync, int submittedTick) {
+        return new PEEntityStateReconciliationTask(playerData, entityID, "position sync", sync::apply, submittedTick);
     }
 
     static PEEntityStateReconciliationTask rotation(PlayerData playerData, int entityID, float yaw, float pitch, boolean onGround, int submittedTick) {

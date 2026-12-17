@@ -12,7 +12,6 @@ import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.event.UserDisconnectEvent;
-import com.github.retrooper.packetevents.protocol.entity.EntityPositionData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityType;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
@@ -398,19 +397,14 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
         WrapperPlayServerEntityPositionSync packetWrapper = (WrapperPlayServerEntityPositionSync) packet;
         int entityID = packetWrapper.getId();
 
-        EntityPositionData values = packetWrapper.getValues();
-        Vector3d position = values.getPosition();
-        Vector3d velocity = values.getDeltaMovement();
+        PEPositionSync sync = PEPositionSync.read(packetWrapper);
         NettyEntity<?> entity = playerData.entityFromID(entityID);
         if (entity == null) {
             Logger.warning("Received position sync packet for unknown entity, id=" + entityID + ". Queuing retry.", 6, PacketEventsEntityViewController.class);
-            playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.positionSync(
-                    playerData, entityID, position.getX(), position.getY(), position.getZ(), values.getYaw(), values.getPitch(),
-                    velocity.x, velocity.y, velocity.z, packetWrapper.isOnGround(), currentTick));
+            playerData.nettyData().addPostEntitySpawnTask(entityID, PEEntityStateReconciliationTask.positionSync(playerData, entityID, sync, currentTick));
             return entityID;
         }
-        applyPositionSync(entity, position.getX(), position.getY(), position.getZ(), values.getYaw(), values.getPitch(),
-                velocity.x, velocity.y, velocity.z, packetWrapper.isOnGround());
+        sync.apply(entity);
 
         return entityID;
     }
@@ -452,12 +446,6 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
 
     static void applyTeleport(NettyEntity<?> entity, double x, double y, double z, float yaw, float pitch,
                               double velocityX, double velocityY, double velocityZ, boolean onGround) {
-        entity.setPosition(x, y, z);
-        entity.setYaw(yaw).setPitch(pitch).setVelocity(velocityX, velocityY, velocityZ).setOnGround(onGround);
-    }
-
-    static void applyPositionSync(NettyEntity<?> entity, double x, double y, double z, float yaw, float pitch,
-                                  double velocityX, double velocityY, double velocityZ, boolean onGround) {
         entity.setPosition(x, y, z);
         entity.setYaw(yaw).setPitch(pitch).setVelocity(velocityX, velocityY, velocityZ).setOnGround(onGround);
     }
@@ -830,7 +818,7 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
         if (sendSpawnPacket) {
             viewer.writePacketSilently(buildSpawnPacket(entity));
         }
-        sendEntityAbsoluteCorrection(viewer, entity);
+        PEPositionSync.writeCorrection(viewer::writePacketSilently, entity, sendSpawnPacket);
 
         for (PacketWrapper<?> cachedPacket : replayData.getPackets()) {
             if (cachedPacket.getClass() == WrapperPlayServerEntityMetadata.class) {
@@ -870,20 +858,6 @@ public abstract class PacketEventsEntityViewController extends PacketEntityViewC
                 viewer.writePacketSilently(leashPacket);
             }
         }
-    }
-
-    private void sendEntityAbsoluteCorrection(User viewer, PacketEventsEntity entity) {
-        viewer.writePacketSilently(new WrapperPlayServerEntityPositionSync(
-                entity.entityID(),
-                new EntityPositionData(
-                        new Vector3d(entity.x(), entity.y(), entity.z()),
-                        new Vector3d(entity.velocityX(), entity.velocityY(), entity.velocityZ()),
-                        entity.yaw(),
-                        entity.pitch()
-                ),
-                entity.onGround()
-        ));
-        viewer.writePacketSilently(new WrapperPlayServerEntityHeadLook(entity.entityID(), entity.headYaw()));
     }
 
     protected void insertEntityToPlayerView(NettyEntity<?> entity, PlayerData playerData, UUID world) {

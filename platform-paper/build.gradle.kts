@@ -27,7 +27,7 @@ repositories {
 dependencies {
     paperweight.paperDevBundle("1.21.4-R0.1-SNAPSHOT")
     //paperweight.paperDevBundle("26.2.build.+")
-    compileOnly("com.github.retrooper:packetevents-spigot:2.12.0")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.15.1")
     compileOnly("org.spongepowered:configurate-core:4.2.0")
 
     compileOnly("de.oliver:FancyHolograms:2.9.1")
