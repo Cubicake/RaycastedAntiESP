@@ -284,6 +284,53 @@ public class NettyData implements Clearable {
 
     //
     // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    // START Recently destroyed entity tracking:
+    //
+    /**
+     * How long an entity stays marked as destroyed. A post-spawn task queued for an entity is evicted after {@link EntitySpawnTask#TICKS_BEFORE_EVICTION} ticks anyway,
+     * so there is no point remembering a destroyed entity for longer than that.
+     */
+    public static final int DESTROYED_ENTITY_EXPIRY_TICKS = EntitySpawnTask.TICKS_BEFORE_EVICTION;
+    /** Hard limit on remembered destroyed entities, so killing many entities at once cannot cause runaway memory growth. The oldest entry is dropped when full. */
+    public static final int MAX_RECENTLY_DESTROYED_ENTITIES = 16;
+    /**
+     * Entity ID to the tick it was destroyed at, in insertion order (oldest first).
+     * Minecraft can send packets for an entity (position sync, metadata, ...) after its destroy packet. Without this,
+     * those packets look like they arrived before the spawn packet and would be queued as post-spawn tasks that never run.
+     */
+    private final Int2IntArrayMap recentlyDestroyedEntityTicksByID = new Int2IntArrayMap(MAX_RECENTLY_DESTROYED_ENTITIES);
+
+    public void recordDestroyedEntity(int entityID, int currentTick) {
+        recentlyDestroyedEntityTicksByID.remove(entityID); // so a repeat destroy moves to the newest position
+        if (recentlyDestroyedEntityTicksByID.size() >= MAX_RECENTLY_DESTROYED_ENTITIES) {
+            recentlyDestroyedEntityTicksByID.remove(recentlyDestroyedEntityTicksByID.keySet().iterator().nextInt());
+        }
+        recentlyDestroyedEntityTicksByID.put(entityID, currentTick);
+    }
+
+    public boolean isRecentlyDestroyed(int entityID, int currentTick) {
+        if (!recentlyDestroyedEntityTicksByID.containsKey(entityID)) {
+            return false;
+        }
+        int ticksSinceDestroyed = currentTick - recentlyDestroyedEntityTicksByID.get(entityID);
+        if (ticksSinceDestroyed < 0 || ticksSinceDestroyed >= DESTROYED_ENTITY_EXPIRY_TICKS) {
+            recentlyDestroyedEntityTicksByID.remove(entityID);
+            return false;
+        }
+        return true;
+    }
+
+    /** Call when an entity with this ID is spawned, so packets for the new entity are never mistaken for trailing packets of the old one. */
+    public void forgetDestroyedEntity(int entityID) {
+        recentlyDestroyedEntityTicksByID.remove(entityID);
+    }
+    //
+    // END Recently destroyed entity tracking.
+    // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    //
+
+    //
+    // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     // START Self entity tracking:
     //
     private final NettyEntity<?> selfEntity;
@@ -383,6 +430,7 @@ public class NettyData implements Clearable {
         unresolvedPassengerIDsByVehicleID.clear();
         unresolvedVehicleIDsByPassengerID.clear();
         pendingPostEntitySpawnTasksByEntityID.clear();
+        recentlyDestroyedEntityTicksByID.clear();
         evictPendingPostSpawnTasksOnNextPacket = false;
     }
 
