@@ -13,7 +13,7 @@ import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import games.cubi.raycastedantiesp.core.Core;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
-import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
+import games.cubi.utils.events.CubiKey;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.commands.Attribution;
 import games.cubi.raycastedantiesp.paper.commands.AttributionBrigadier;
@@ -76,7 +76,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
     @Override
     public void onLoad() {
         config = ConfigManager.initialiseConfigManager(getDataFolder().toPath());
-        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(PlayerLocationSourceConfig.DEFAULT.key(), () -> new BukkitPlayerLocationSource(this));
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(CubiKey.from(RaycastedAntiESP.class, "paper-api"), () -> new BukkitPlayerLocationSource(this));
         Plugin packetEvents = Bukkit.getPluginManager().getPlugin("packetevents");
         if (packetEvents == null) {
             throw new IllegalStateException("PacketEvents is required but was not found.");

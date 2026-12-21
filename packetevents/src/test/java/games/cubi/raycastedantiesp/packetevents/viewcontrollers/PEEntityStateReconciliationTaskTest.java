@@ -10,7 +10,7 @@ package games.cubi.raycastedantiesp.packetevents.viewcontrollers;
 
 import com.github.retrooper.packetevents.util.Vector3d;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
-import games.cubi.raycastedantiesp.core.config.PlayerLocationSourceConfig;
+import games.cubi.utils.events.CubiKey;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.core.players.PlayerLocatable;
 import games.cubi.raycastedantiesp.core.players.PlayerLocatableImpl;
@@ -41,7 +41,7 @@ class PEEntityStateReconciliationTaskTest {
     @BeforeAll
     static void initialiseViews(@TempDir Path configDirectory) {
         ConfigManager.initialiseConfigManager(configDirectory).completeInitialLoad();
-        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(PlayerLocationSourceConfig.DEFAULT.key(), () -> new PlayerRegistry.PlayerLocationSource() {
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(CubiKey.from(PEEntityStateReconciliationTaskTest.class, "test"), () -> new PlayerRegistry.PlayerLocationSource() {
             @Override
             public PlayerLocatable getLocationSourceFor(PlayerData playerData) {
                 return new PlayerLocatableImpl();

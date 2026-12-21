@@ -3,6 +3,7 @@ package games.cubi.raycastedantiesp.core.config;
 import games.cubi.raycastedantiesp.core.config.engine.EngineMode;
 import games.cubi.raycastedantiesp.core.config.raycast.BlockSelector;
 import games.cubi.reconfigurate.annotations.ListEntryComments;
+import games.cubi.utils.ImplementationRegistry;
 import games.cubi.utils.events.CubiKey;
 import org.geysermc.configurate.yaml.YamlConfigurationLoader;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class ConfigMappingTest {
         assertEquals(RootConfig.DEFAULT, node.get(RootConfig.class));
         assertEquals(RootConfig.DEFAULT.engineConfig().mode().getName(), node.node("engine", "mode").raw());
         assertInstanceOf(String.class, node.node("engine", "mode").raw());
-        assertEquals(PlayerLocationSourceConfig.DEFAULT.key().toString(), node.node("location-source", "key").raw());
+        assertEquals("auto", node.node("location-source", "key").raw());
         assertNotNull(node.node("checks", "player", "enabled").comment());
         assertEquals(
                 List.copyOf(RootConfig.DEFAULT.checksConfig().entityConfig().excludedTypes()),
@@ -120,14 +121,35 @@ class ConfigMappingTest {
     }
 
     @Test
+    void onlyAutoDispatchesSelectionAndKeepsTheConfiguredValue() throws SerializationException {
+        ImplementationRegistry<String> registry = new ImplementationRegistry<>();
+        CubiKey first = CubiKey.from(ConfigMappingTest.class, "first");
+        CubiKey preferred = CubiKey.from(ConfigMappingTest.class, "preferred");
+        registry.register(first, () -> "first");
+        registry.register(preferred, () -> "preferred");
+        ConfigurationNode node = mappedDefaults().node("location-source", "key");
+        ImplementationSelection auto = node.require(ImplementationSelection.class);
+        registry.getSelectionEvent().registerLast(preferred, event -> event.select(preferred));
+        assertEquals(preferred, auto.resolve(registry));
+        node.set(ImplementationSelection.class, auto);
+        assertEquals("auto", node.raw());
+
+        registry.getSelectionEvent().registerLast(first, event -> {
+            throw new AssertionError("Explicit selection dispatched an event");
+        });
+        node.raw(first.toString());
+        assertEquals(first, node.require(ImplementationSelection.class).resolve(registry));
+    }
+
+    @Test
     void cubiKeyRoundTripsWithCanonicalNamespaceAndVerbatimKey() throws IOException {
         CubiKey expected = CubiKey.from(CommentedValue.class, "external:source");
         ConfigurationNode node = YamlConfigurationLoader.builder()
                 .defaultOptions(ConfigMapping.options())
                 .buildAndLoadString("location-source:\n  key: " + expected);
 
-        assertEquals(expected, node.node("location-source").get(PlayerLocationSourceConfig.class).key());
-        node.node("location-source").set(PlayerLocationSourceConfig.class, new PlayerLocationSourceConfig(expected));
+        assertEquals(expected, node.node("location-source").get(PlayerLocationSourceConfig.class).key().explicitKey());
+        node.node("location-source").set(PlayerLocationSourceConfig.class, new PlayerLocationSourceConfig(new ImplementationSelection(expected)));
         assertEquals(expected.toString(), node.node("location-source", "key").raw());
     }
 

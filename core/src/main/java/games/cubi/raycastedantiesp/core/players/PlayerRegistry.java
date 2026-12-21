@@ -8,10 +8,12 @@
 
 package games.cubi.raycastedantiesp.core.players;
 
+import games.cubi.logs.Logger;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.raycastedantiesp.core.tracked.NettyEntity;
 import games.cubi.utils.ImplementationRegistry;
 import games.cubi.utils.VarHandler;
+import games.cubi.utils.events.CubiKey;
 
 import java.lang.invoke.VarHandle;
 import java.util.Collection;
@@ -28,7 +30,9 @@ public final class PlayerRegistry {
 
         private static PlayerLocationSource fetch() {
             PLAYER_LOCATION_SOURCE_REGISTRY.freeze();
-            return PLAYER_LOCATION_SOURCE_REGISTRY.getFrom(ConfigManager.get().getPlayerLocationSourceConfig().key());
+            CubiKey key = ConfigManager.get().getPlayerLocationSourceConfig().key().resolve(PLAYER_LOCATION_SOURCE_REGISTRY);
+            Logger.info("Selecting player location source " + key, 3);
+            return PLAYER_LOCATION_SOURCE_REGISTRY.getFrom(key);
         }
     }
 

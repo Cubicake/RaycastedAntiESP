@@ -36,6 +36,7 @@ final class ConfigMapping {
         TypeSerializerCollection serializers = ConfigMapper.serializerBuilder()
                 .registerExact(BlockSelector.class, blockSelectorSerializer())
                 .registerExact(CubiKey.class, cubiKeySerializer())
+                .registerExact(ImplementationSelection.class, implementationSelectionSerializer())
                 .registerExact(EngineMode.class, ConfigMapper.enumSerializer(EngineMode::fromString, EngineMode::getName))
                 .registerExact(BlockProcessorMode.class, ConfigMapper.enumSerializer(BlockProcessorMode::fromString, BlockProcessorMode::getName))
                 .registerAnnotatedObjects(MAPPER)
@@ -94,6 +95,21 @@ final class ConfigMapping {
 
             @Override
             public void serialize(@NotNull Type expectedType, CubiKey value, @NotNull ConfigurationNode node) {
+                node.raw(value == null ? null : value.toString());
+            }
+        };
+    }
+
+    private static TypeSerializer<ImplementationSelection> implementationSelectionSerializer() {
+        return new TypeSerializer<>() {
+            @Override
+            public ImplementationSelection deserialize(@NotNull Type type, @NotNull ConfigurationNode node) throws SerializationException {
+                if ("auto".equals(node.rawScalar())) return ImplementationSelection.AUTO;
+                return new ImplementationSelection(node.require(CubiKey.class));
+            }
+
+            @Override
+            public void serialize(@NotNull Type type, ImplementationSelection value, @NotNull ConfigurationNode node) {
                 node.raw(value == null ? null : value.toString());
             }
         };

@@ -18,7 +18,7 @@ import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.paper.engine.PaperAsyncEngine;
 import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.paper.utils.PaperListener;
-import games.cubi.utils.events.CubiKey;
+import games.cubi.raycastedantiesp.core.config.ImplementationSelection;
 import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
@@ -59,7 +59,7 @@ public class EventListener extends PaperListener {
         try {
             Core.getInstance().lateInitialisationLogic();
         } catch (Throwable failure) {
-            CubiKey sourceKey = ConfigManager.get().getPlayerLocationSourceConfig().key();
+            ImplementationSelection sourceKey = ConfigManager.get().getPlayerLocationSourceConfig().key();
             plugin.getLogger().log(Level.SEVERE, "Failed to select player location source '" + sourceKey + "'. Disabling RaycastedAntiESP.", failure);
             plugin.getServer().getPluginManager().disablePlugin(plugin);
         }
