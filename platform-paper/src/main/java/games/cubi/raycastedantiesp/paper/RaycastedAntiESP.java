@@ -156,7 +156,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
             PacketEvents.getAPI().getEventManager().unregisterListeners(packetListeners);
             packetListeners = null;
         }
-        metricsCollector.shutdown();
+        if (metricsCollector != null) metricsCollector.shutdown();
         loggerAdapter.forceFlushToFileNow();
     }
 
