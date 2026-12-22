@@ -22,16 +22,17 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.plugin.Plugin;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-final class BukkitPlayerLocationSource implements PlayerRegistry.PlayerLocationSource, Listener {
-    private final RaycastedAntiESP plugin;
+public class BukkitPlayerLocationSource implements PlayerRegistry.PlayerLocationSource, Listener {
+    private final Plugin plugin;
     private final Map<PlayerData, Player> mountedPlayers = new ConcurrentHashMap<>();
     private final Location paperMountedLocation = new Location(null, 0, 0, 0);
 
-    BukkitPlayerLocationSource(RaycastedAntiESP plugin) {
+    public BukkitPlayerLocationSource(Plugin plugin) {
         this.plugin = plugin;
     }
 
@@ -149,7 +150,7 @@ final class BukkitPlayerLocationSource implements PlayerRegistry.PlayerLocationS
         }
     }
 
-    private static boolean sampleMountedPlayer(PlayerData playerData, Player player, Location location) {
+    private boolean sampleMountedPlayer(PlayerData playerData, Player player, Location location) {
         if (!playerData.isConnected()) {
             return false;
         }
@@ -158,14 +159,20 @@ final class BukkitPlayerLocationSource implements PlayerRegistry.PlayerLocationS
         return player.isInsideVehicle();
     }
 
-    private static void update(Player player, Location location) {
+    /** Publish a sample from a platform-specific event on the player's owning thread. */
+    protected final void update(Player player, Location location) {
         PlayerData playerData = PlayerRegistry.get().getPlayerData(player.getUniqueId());
         if (playerData != null) {
             update(playerData, player, location);
         }
     }
 
-    private static void update(PlayerData playerData, Player player, Location location) {
+    /** Convert a server sample to the coordinates seen in packets. Do not mutate the supplied location. */
+    protected Location toClientLocation(Player player, Location location) {
+        return location;
+    }
+
+    private void update(PlayerData playerData, Player player, Location location) {
         if (location == null) {
             return;
         }
@@ -173,6 +180,7 @@ final class BukkitPlayerLocationSource implements PlayerRegistry.PlayerLocationS
         if (world == null) {
             return;
         }
+        location = toClientLocation(player, location);
         PlayerLocatableImpl playerLocation = (PlayerLocatableImpl) playerData.playerLocation();
         playerLocation.update(world.getUID(), location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch(),
                 toPlayerPose(player.getPose()), (float) player.getEyeHeight());
