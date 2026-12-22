@@ -19,7 +19,4 @@ permissions:
         default: op
 depend:
     - packetevents
-softdepend:
-    - FancyNpcs
-    - FancyHolograms
 folia-supported: true
