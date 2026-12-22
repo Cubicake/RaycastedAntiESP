@@ -19,8 +19,8 @@ public class PaperPacketEventsBlockViewController extends PacketEventsBlockViewC
     private final int stoneBlockId = SpigotConversionUtil.fromBukkitBlockData(Material.STONE.createBlockData()).getGlobalId();
     private final int deepslateBlockId = SpigotConversionUtil.fromBukkitBlockData(Material.DEEPSLATE.createBlockData()).getGlobalId();
 
-    public PaperPacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier) {
-        super(blockInfoResolver, trackAllBlocks, currentTickSupplier);
+    public PaperPacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier, boolean reconstructMultiBlockCoordinates) {
+        super(blockInfoResolver, trackAllBlocks, currentTickSupplier, reconstructMultiBlockCoordinates);
     }
 
     @Override

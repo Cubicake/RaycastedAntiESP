@@ -46,9 +46,11 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
     private final ChunkParser nonMutatingChunkParser;
     private final IntSupplier currentTickSupplier;
     private final PacketEventsCommonViewController common;
+    private final boolean reconstructMultiBlockCoordinates;
     private TileEntityConfig tileEntityConfig = null;
 
-    protected PacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier) {
+    protected PacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier, boolean reconstructMultiBlockCoordinates) {
+        this.reconstructMultiBlockCoordinates = reconstructMultiBlockCoordinates;
         this.blockInfoResolver = blockInfoResolver;
         this.currentTickSupplier = currentTickSupplier;
         common = PacketEventsCommonViewController.get(currentTickSupplier);
@@ -151,27 +153,48 @@ public abstract class PacketEventsBlockViewController implements PacketListener 
 
     private void handleMultiBlockChange(PacketSendEvent event, BlockView blockView, UUID world, WrapperPlayServerMultiBlockChange packet, PlayerLocatable playerLocation, boolean tileChecksEnabled) {
         MutableBlockSpatialImpl key = new MutableBlockSpatialImpl(0, 0, 0);
-        for (WrapperPlayServerMultiBlockChange.EncodedBlock change : packet.getBlocks()) {
-            char blockID = (char) change.getBlockId();
-            boolean tileEntity = blockInfoResolver.isTileEntity(blockID);
-            blockView.upsertBlock(world, change.getX(), change.getY(), change.getZ(), blockID);
-            key.setBlockPosition(change.getX(), change.getY(), change.getZ());
-            if (tileEntity) {
-                boolean visibleIfNew = !tileChecksEnabled || visibleIfNew(key, playerLocation, world);
-                TrackedTileEntity<?> state = blockView.updateOrInsertTileEntity(world, key, blockID, visibleIfNew);
-                if (!tileChecksEnabled) {
-                    blockView.recordOutboundTileEntityVisibility(state, true);
-                } else if (state != null) {
-                    boolean visible = state.visible();
-                    if (!visible) {
-                        change.setBlockId(getHiddenBlockId(key.blockY()));
-                        event.markForReEncode(true);
-                    }
-                    state.setClientVisible(visible);
-                }
-            } else {
-                blockView.removeTileEntity(world, key);
+        if (reconstructMultiBlockCoordinates) {
+            // PacketEvents can reuse absolute positions decoded before an earlier listener moved the section.
+            // The wire format uses the current section and only the low four bits of each coordinate.
+            Vector3i section = packet.getChunkPosition();
+            int baseX = section.getX() << 4;
+            int baseY = section.getY() << 4;
+            int baseZ = section.getZ() << 4;
+            for (WrapperPlayServerMultiBlockChange.EncodedBlock change : packet.getBlocks()) {
+                setSectionBlockPosition(key, change, baseX, baseY, baseZ);
+                applyBlockChange(event, blockView, world, key, change, playerLocation, tileChecksEnabled);
             }
+            return;
+        }
+        for (WrapperPlayServerMultiBlockChange.EncodedBlock change : packet.getBlocks()) {
+            key.setBlockPosition(change.getX(), change.getY(), change.getZ());
+            applyBlockChange(event, blockView, world, key, change, playerLocation, tileChecksEnabled);
+        }
+    }
+
+    static void setSectionBlockPosition(MutableBlockSpatialImpl key, WrapperPlayServerMultiBlockChange.EncodedBlock change, int baseX, int baseY, int baseZ) {
+        key.setBlockPosition(baseX | (change.getX() & 15), baseY | (change.getY() & 15), baseZ | (change.getZ() & 15));
+    }
+
+    private void applyBlockChange(PacketSendEvent event, BlockView blockView, UUID world, MutableBlockSpatialImpl key,
+                                  WrapperPlayServerMultiBlockChange.EncodedBlock change, PlayerLocatable playerLocation, boolean tileChecksEnabled) {
+        char blockID = (char) change.getBlockId();
+        blockView.upsertBlock(world, key.blockX(), key.blockY(), key.blockZ(), blockID);
+        if (!blockInfoResolver.isTileEntity(blockID)) {
+            blockView.removeTileEntity(world, key);
+            return;
+        }
+        boolean visibleIfNew = !tileChecksEnabled || visibleIfNew(key, playerLocation, world);
+        TrackedTileEntity<?> state = blockView.updateOrInsertTileEntity(world, key, blockID, visibleIfNew);
+        if (!tileChecksEnabled) {
+            blockView.recordOutboundTileEntityVisibility(state, true);
+        } else if (state != null) {
+            boolean visible = state.visible();
+            if (!visible) {
+                change.setBlockId(getHiddenBlockId(key.blockY()));
+                event.markForReEncode(true);
+            }
+            state.setClientVisible(visible);
         }
     }
 

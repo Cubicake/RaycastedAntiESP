@@ -8,7 +8,10 @@
 
 package games.cubi.raycastedantiesp.packetevents.viewcontrollers;
 
+import com.github.retrooper.packetevents.util.Vector3i;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMultiBlockChange.EncodedBlock;
 import games.cubi.locatables.implementations.ImmutableBlockSpatialImpl;
+import games.cubi.locatables.implementations.MutableBlockSpatialImpl;
 import games.cubi.raycastedantiesp.core.chunks.BlockInfoResolver;
 import games.cubi.raycastedantiesp.core.tracked.NettyTileEntity;
 import games.cubi.raycastedantiesp.core.tracked.TrackedTileEntity;
@@ -35,6 +38,23 @@ class PacketEventsBlockViewControllerTest {
         @Override public boolean isTileEntity(int blockStateID) { return blockStateID != 0; }
         @Override public boolean hasBlockEntityData(int blockStateID) { return blockStateID != 0; }
     };
+
+    @Test
+    void movedSectionMatchesClientDecodeWithoutMutatingCachedBlocks() {
+        Vector3i section = new Vector3i(-64, -4, 63);
+        MutableBlockSpatialImpl key = new MutableBlockSpatialImpl(0, 0, 0);
+        for (EncodedBlock change : new EncodedBlock[]{new EncodedBlock(1, 0, 80, 6), new EncodedBlock(2, -1, -17, -16)}) {
+            EncodedBlock decoded = new EncodedBlock(section, change.toLong());
+            int x = change.getX(), y = change.getY(), z = change.getZ();
+            PacketEventsBlockViewController.setSectionBlockPosition(key, change, section.getX() << 4, section.getY() << 4, section.getZ() << 4);
+            assertEquals(decoded.getX(), key.blockX());
+            assertEquals(decoded.getY(), key.blockY());
+            assertEquals(decoded.getZ(), key.blockZ());
+            assertEquals(x, change.getX());
+            assertEquals(y, change.getY());
+            assertEquals(z, change.getZ());
+        }
+    }
 
     @Test
     void transitionCannotTargetReplacementAtSameCoordinates() {

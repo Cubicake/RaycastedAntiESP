@@ -25,6 +25,7 @@ import games.cubi.raycastedantiesp.packetevents.view.PacketEventsBlockView;
 import games.cubi.raycastedantiesp.packetevents.view.PacketEventsEntityView;
 import games.cubi.raycastedantiesp.core.view.ViewRegistry;
 import games.cubi.raycastedantiesp.packetevents.viewcontrollers.PacketEventsCommonViewController;
+import games.cubi.raycastedantiesp.paper.packets.PacketConfigurationEvent;
 import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsBlockViewController;
 import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsCommonViewController;
 import games.cubi.raycastedantiesp.paper.packets.PaperPacketEventsEntityViewController;
@@ -34,7 +35,7 @@ import games.cubi.logs.Logger;
 
 import games.cubi.raycastedantiesp.paper.utils.FoliaTicker;
 import games.cubi.raycastedantiesp.paper.utils.PaperTicker;
-
+import games.cubi.utils.events.OrderedEventRegistry;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 
 import org.bukkit.Bukkit;
@@ -49,6 +50,9 @@ import java.util.Set;
 import java.util.function.IntSupplier;
 
 public final class RaycastedAntiESP extends JavaPlugin implements CommandExecutor {
+    /** Addons must register in onLoad. Dispatched once during onEnable before listener construction. */
+    public static final OrderedEventRegistry<PacketConfigurationEvent> PACKET_CONFIGURATION_EVENT = new OrderedEventRegistry<>();
+
     private static ConfigManager config;
     private static PaperPacketEventsEntityViewController packetEventsController;
     private static PaperAsyncEngine engine;
@@ -100,10 +104,12 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
                 new PaperBlockSelectorMatcher(config.getTileEntityConfig().excludedBlocks())
         );
         boolean trackAllBlocks = config.getBlockProcessorConfig().trackAllBlocks();
+        PacketConfigurationEvent packetConfig = new PacketConfigurationEvent();
+        PACKET_CONFIGURATION_EVENT.dispatch(packetConfig);
         ViewRegistry.initialise(worldEpoch -> new PacketEventsBlockView(blockInfoResolver, trackAllBlocks, worldEpoch), PacketEventsEntityView::createEntityView, PacketEventsEntityView::createPlayerView);
         PacketEventsCommonViewController.initialise(new PaperPacketEventsCommonViewController(currentTickSupplier));
         packetEventsController = new PaperPacketEventsEntityViewController(currentTickSupplier);
-        PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier);
+        PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier, packetConfig.shouldReconstructMultiBlockCoordinates());
         // The entity controller must see each packet before the block controller.
         packetListeners = PacketEvents.getAPI().getEventManager().registerListeners(
                 packetEventsController.asAbstract(PacketListenerPriority.HIGHEST),
