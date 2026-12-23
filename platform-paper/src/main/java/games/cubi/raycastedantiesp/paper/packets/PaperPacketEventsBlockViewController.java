@@ -9,7 +9,6 @@
 package games.cubi.raycastedantiesp.paper.packets;
 
 import com.github.retrooper.packetevents.protocol.player.User;
-import com.github.retrooper.packetevents.resources.ResourceLocation;
 import games.cubi.raycastedantiesp.core.chunks.BlockInfoResolver;
 import games.cubi.raycastedantiesp.packetevents.viewcontrollers.PacketEventsBlockViewController;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
@@ -19,17 +18,9 @@ import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 
 public class PaperPacketEventsBlockViewController extends PacketEventsBlockViewController {
-    private static final ResourceLocation NETHER = ResourceLocation.minecraft("the_nether");
-    private static final ResourceLocation END = ResourceLocation.minecraft("the_end");
-
-    private final int stoneBlockId = blockId(Material.STONE);
-    private final int deepslateBlockId = blockId(Material.DEEPSLATE);
-    private final int netherrackBlockId = blockId(Material.NETHERRACK);
-    private final int endStoneBlockId = blockId(Material.END_STONE);
-
-    private final IntUnaryOperator overworldDisguise = y -> y > 0 ? stoneBlockId : deepslateBlockId;
-    private final IntUnaryOperator netherDisguise = y -> netherrackBlockId;
-    private final IntUnaryOperator endDisguise = y -> endStoneBlockId;
+    private final HiddenBlockDisguises disguises = new HiddenBlockDisguises(
+            blockId(Material.STONE), blockId(Material.DEEPSLATE),
+            blockId(Material.NETHERRACK), blockId(Material.END_STONE));
 
     public PaperPacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier, boolean reconstructMultiBlockCoordinates) {
         super(blockInfoResolver, trackAllBlocks, currentTickSupplier, reconstructMultiBlockCoordinates);
@@ -38,14 +29,7 @@ public class PaperPacketEventsBlockViewController extends PacketEventsBlockViewC
     @Override
     protected IntUnaryOperator getHiddenBlockIds(User viewer) {
         var dimension = viewer.getDimensionType();
-        var name = dimension == null ? null : dimension.getName();
-        if (END.equals(name)) {
-            return endDisguise;
-        }
-        if (NETHER.equals(name)) {
-            return netherDisguise;
-        }
-        return overworldDisguise;
+        return disguises.forDimension(dimension == null ? null : dimension.getName());
     }
 
     private static int blockId(Material material) {
