@@ -9,8 +9,10 @@
 package games.cubi.raycastedantiesp.paper;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.PacketEventsAPI;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
+import com.github.retrooper.packetevents.util.PEVersion;
 import games.cubi.raycastedantiesp.core.Core;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.utils.events.CubiKey;
@@ -42,7 +44,6 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +54,8 @@ import java.util.function.IntSupplier;
 public final class RaycastedAntiESP extends JavaPlugin implements CommandExecutor {
     /** Addons must register in onLoad. Dispatched once during onEnable before listener construction. */
     public static final OrderedEventRegistry<PacketConfigurationEvent> PACKET_CONFIGURATION_EVENT = new OrderedEventRegistry<>();
+
+    private static final PEVersion MINIMUM_PACKET_EVENTS_VERSION = new PEVersion(2, 15, 1);
 
     private static ConfigManager config;
     private static PaperPacketEventsEntityViewController packetEventsController;
@@ -81,23 +84,26 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
     @Override
     public void onLoad() {
         config = ConfigManager.initialiseConfigManager(getDataFolder().toPath());
-        Plugin packetEvents = Bukkit.getPluginManager().getPlugin("packetevents");
         // The first registered transport is the automatic fallback unless an addon selects another.
-        if (packetEvents != null) {
-            ParticleSpawner.REGISTRY.register(CubiKey.from(RaycastedAntiESP.class, "packetevents-particles"), () -> new PaperParticleSpawner(PacketEventsParticleSender::new));
-        }
+        ParticleSpawner.REGISTRY.register(CubiKey.from(RaycastedAntiESP.class, "packetevents-particles"), () -> new PaperParticleSpawner(PacketEventsParticleSender::new));
         CubiKey paper = CubiKey.from(RaycastedAntiESP.class, "paper-api");
         ParticleSpawner.REGISTRY.register(paper, PaperParticleSpawner::new);
         PaperParticleSpawner.TRANSFORMERS.register(paper, () -> (observer, output) -> output);
         PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(paper, () -> new BukkitPlayerLocationSource(this));
-        if (packetEvents == null) {
-            throw new IllegalStateException("PacketEvents is required but was not found.");
-        }
-        Logger.info("PacketEvents detected.", 5);
     }
 
     @Override
     public void onEnable() {
+        PacketEventsAPI<?> packetEvents = PacketEvents.getAPI();
+        PEVersion installedVersion = packetEvents.getVersion();
+        if (installedVersion.isOlderThan(MINIMUM_PACKET_EVENTS_VERSION)) {
+            String detail = "Found " + installedVersion + ".";
+            getLogger().severe("Disabling RaycastedAntiESP. PacketEvents " + MINIMUM_PACKET_EVENTS_VERSION + " or newer is required. " + detail);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        Logger.info("PacketEvents " + installedVersion + " detected.", 5);
+
         IntSupplier currentTickSupplier;
         if (isFolia) {
             Logger.info("Folia detected. Some features may not work as expected.", 5);
@@ -119,7 +125,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
         packetEventsController = new PaperPacketEventsEntityViewController(currentTickSupplier);
         PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier, packetConfig.shouldReconstructMultiBlockCoordinates());
         // The entity controller must see each packet before the block controller.
-        packetListeners = PacketEvents.getAPI().getEventManager().registerListeners(
+        packetListeners = packetEvents.getEventManager().registerListeners(
                 packetEventsController.asAbstract(PacketListenerPriority.HIGHEST),
                 blockController.asAbstract(PacketListenerPriority.HIGHEST)
         );

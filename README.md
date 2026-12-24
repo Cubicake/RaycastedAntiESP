@@ -27,7 +27,7 @@ The supported minecraft versions are 1.21.4+. Only Paper and derivative software
 RaycastedAntiESP has many configuration options. A full list with explanations can be found at https://raycastedantiesp.cubi.games/config/.
  
 ## Dependencies:
-- Packetevents
+- PacketEvents 2.15.1 or newer
   - Required for all features, as packets are intercepted and rewritten to make sure that clients never learn about anything they should not be able to see.
 
 ## Known issues:
