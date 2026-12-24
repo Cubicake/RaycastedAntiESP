@@ -21,13 +21,25 @@ public record DebugConfig(
         @Comment("Maximum debug particles per viewer per engine tick. Excess points are sampled across rays.")
         @ConfigRange(min = 1, max = 2048)
         int particleLimit,
+        @Comment("Side length of each particle sampling cell in blocks.")
+        @ConfigRange(min = 1, max = Integer.MAX_VALUE)
+        int particleCellSize,
+        @Comment("Maximum points from one sampling cell. Red (occluded) points can replace green ones in the same cell once the limit is reached.")
+        @ConfigRange(min = 1, max = Integer.MAX_VALUE)
+        int particleCellLimit,
+        @Comment("Maximum distance in blocks from the viewer to a debug particle.")
+        @ConfigRange(min = 1, max = Integer.MAX_VALUE)
+        int particleViewDistance,
+        @Comment("Discard debug particles after this many milliseconds.")
+        @ConfigRange(min = 1, max = Integer.MAX_VALUE)
+        int particleMaxAgeMs,
         @Comment("Use 'auto' to select the best available option, or a namespace:key to select the particle spawner at startup.")
         @RestartRequired
         ImplementationSelection particleSpawner,
         @Comment("Record and report engine timing information.")
         boolean timings
 ) implements Config {
-    public static final DebugConfig DEFAULT = new DebugConfig(false, 256, ImplementationSelection.AUTO, false);
+    public static final DebugConfig DEFAULT = new DebugConfig(false, 512, 2, 5, 64, 150, ImplementationSelection.AUTO, false);
 
     public boolean showDebugParticles() {
         return particles;

@@ -48,7 +48,6 @@ public class PaperParticleSpawner implements ParticleSpawner.Provider, Listener 
         void send(Player player, UUID world, ParticleBatch batch, long deadline);
     }
 
-    private static final long MAX_AGE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
     private final Supplier<Transformer> transformers;
     private final Supplier<Sender> senders;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
@@ -87,7 +86,8 @@ public class PaperParticleSpawner implements ParticleSpawner.Provider, Listener 
             workers = new Transformer[count];
             for (int i = 0; i < count; i++) workers[i] = transformers.get();
         }
-        buffers.beginTick(count, RaycastedAntiESP.getConfigManager().getDebugConfig().particleLimit());
+        DebugConfig debug = RaycastedAntiESP.getConfigManager().getDebugConfig();
+        buffers.beginTick(count, debug.particleLimit(), debug.particleCellSize(), debug.particleCellLimit());
     }
 
     @Override
@@ -107,6 +107,7 @@ public class PaperParticleSpawner implements ParticleSpawner.Provider, Listener 
         private volatile boolean scheduled;
         private long lastDisplayed;
         private ParticleBatch nearby;
+        private DebugConfig nearbyConfig;
         private Sender sender;
 
         private Viewer(Player player) {
@@ -127,13 +128,17 @@ public class PaperParticleSpawner implements ParticleSpawner.Provider, Listener 
             if (!debug.showDebugParticles()) return;
             if (sender == null) sender = senders.get();
             if (sender.busy()) return;
-            if (nearby == null || nearby.limit() != debug.particleLimit()) nearby = new ParticleBatch(debug.particleLimit());
+            if (nearbyConfig != debug) {
+                nearby = new ParticleBatch(debug.particleLimit(), debug.particleCellSize(), debug.particleCellLimit());
+                nearbyConfig = debug;
+            }
             nearby.clear();
             Location location = player.getLocation();
             UUID world = location.getWorld().getUID();
-            lastDisplayed = buffers.copyNearbyTo(nearby, world, location.getX(), location.getY(), location.getZ(), 32, lastDisplayed);
-            if (nearby.size() == 0 || System.nanoTime() - lastDisplayed > MAX_AGE_NANOS) return;
-            sender.send(player, world, nearby, lastDisplayed + MAX_AGE_NANOS);
+            lastDisplayed = buffers.copyNearbyTo(nearby, world, location.getX(), location.getY(), location.getZ(), debug.particleViewDistance(), lastDisplayed);
+            long deadline = lastDisplayed + TimeUnit.MILLISECONDS.toNanos(debug.particleMaxAgeMs());
+            if (nearby.size() == 0 || System.nanoTime() - deadline >= 0) return;
+            sender.send(player, world, nearby, deadline);
         }
     }
 

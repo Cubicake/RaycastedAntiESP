@@ -13,10 +13,14 @@ public final class ParticleBuffers {
     private volatile Snapshot published = new Snapshot(List.of(), 0);
     private List<Map<UUID, ParticleBatch>> collecting;
     private int limit;
+    private int cellSize;
+    private int cellLimit;
 
     /** Called before submitting workers. Published batches are never cleared or reused. */
-    public void beginTick(int workers, int limit) {
+    public void beginTick(int workers, int limit, int cellSize, int cellLimit) {
         this.limit = limit;
+        this.cellSize = cellSize;
+        this.cellLimit = cellLimit;
         collecting = new ArrayList<>(workers);
         for (int i = 0; i < workers; i++) collecting.add(new HashMap<>());
     }
@@ -24,7 +28,7 @@ public final class ParticleBuffers {
     /** Each worker accesses only its own map. The batch is writable until publication. */
     public ParticleBatch forWorld(int worker, UUID world) {
         Map<UUID, ParticleBatch> worlds = collecting.get(worker);
-        return worlds.computeIfAbsent(world, k -> new ParticleBatch(limit));
+        return worlds.computeIfAbsent(world, k -> new ParticleBatch(limit, cellSize, cellLimit));
     }
 
     /** Only the last worker may publish, after all writes have completed. */

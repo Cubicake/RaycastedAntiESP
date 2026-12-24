@@ -35,6 +35,10 @@ class ConfigMappingTest {
         assertEquals(RootConfig.DEFAULT, node.get(RootConfig.class));
         assertEquals(RootConfig.DEFAULT.engineConfig().mode().getName(), node.node("engine", "mode").raw());
         assertEquals(256, node.node("debug", "particle-limit").raw());
+        assertEquals(2, node.node("debug", "particle-cell-size").raw());
+        assertEquals(5, node.node("debug", "particle-cell-limit").raw());
+        assertEquals(32, node.node("debug", "particle-view-distance").raw());
+        assertEquals(150, node.node("debug", "particle-max-age-ms").raw());
         assertEquals("auto", node.node("debug", "particle-spawner").raw());
         assertInstanceOf(String.class, node.node("engine", "mode").raw());
         assertEquals("auto", node.node("location-source", "key").raw());
