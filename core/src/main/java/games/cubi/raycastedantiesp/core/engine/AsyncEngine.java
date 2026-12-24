@@ -21,6 +21,7 @@ import games.cubi.raycastedantiesp.core.players.PlayerData;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
 import games.cubi.raycastedantiesp.core.raycast.ParticleSpawner;
 import games.cubi.raycastedantiesp.core.raycast.RaycastUtil;
+import games.cubi.utils.events.CubiKey;
 import games.cubi.utils.lists.PrimitiveIntArrayList;
 import games.cubi.raycastedantiesp.core.view.BlockView;
 import games.cubi.raycastedantiesp.core.view.EntityView;
@@ -39,7 +40,7 @@ public abstract class AsyncEngine implements Engine {
     private static final int TICK_RUNNING = 34892;
 
     private final ConfigManager config;
-    private final ParticleSpawner particleSpawner;
+    private final ParticleSpawner.Provider particleProvider;
     private final IntSupplier currentTickSupplier;
     private final AtomicInteger tickThreadsRunning = new AtomicInteger(0);
     private final AtomicInteger runningTick = new AtomicInteger(-1);
@@ -48,11 +49,14 @@ public abstract class AsyncEngine implements Engine {
     private final AsyncRunner asyncRunner;
     private final TimingStatsSelector timingStatsSelector = new TimingStatsSelector();
 
-    public AsyncEngine(ConfigManager config, ParticleSpawner particleSpawner, IntSupplier currentTickSupplier, AsyncRunner asyncRunner) {
+    public AsyncEngine(ConfigManager config, IntSupplier currentTickSupplier, AsyncRunner asyncRunner) {
         this.config = config;
-        this.particleSpawner = particleSpawner;
         this.currentTickSupplier = currentTickSupplier;
         this.asyncRunner = asyncRunner;
+        ParticleSpawner.REGISTRY.freeze();
+        CubiKey key = config.getDebugConfig().particleSpawner().resolve(ParticleSpawner.REGISTRY);
+        Logger.info("Selecting debug particle spawner " + key, 4, AsyncEngine.class);
+        particleProvider = ParticleSpawner.REGISTRY.getFrom(key);
     }
 
     /**
@@ -179,10 +183,12 @@ public abstract class AsyncEngine implements Engine {
                 timings = new TickTimings(scheduledTick, scheduledNanos, currentTick, startNanos, threads, allPlayers.length);
             }
 
+            if (debugConfig.showDebugParticles()) particleProvider.beginTick(threads);
+
             // If only one thread is configured, just use the current async thread to avoid the overhead of scheduling tasks and context switching.
             if (threads == 1) {
                 handedOffToSubTick = true;
-                subTick(allPlayers, entityConfig, playerConfig, tileEntityConfig, debugConfig, currentTick, timings, tickTimingStats);
+                subTick(0, allPlayers, entityConfig, playerConfig, tileEntityConfig, debugConfig, currentTick, timings, tickTimingStats);
                 return true;
             }
 
@@ -206,7 +212,8 @@ public abstract class AsyncEngine implements Engine {
             int scheduledBatches = 0;
             try {
                 for (PlayerData[] batch : batches) {
-                    asyncRunner.runNow(() -> subTick(batch, entityConfig, playerConfig, tileEntityConfig, debugConfig, currentTick, tickTimings, tickTimingStats));
+                    int worker = scheduledBatches;
+                    asyncRunner.runNow(() -> subTick(worker, batch, entityConfig, playerConfig, tileEntityConfig, debugConfig, currentTick, tickTimings, tickTimingStats));
                     scheduledBatches++;
                 }
                 handedOffToSubTick = true;
@@ -238,11 +245,11 @@ public abstract class AsyncEngine implements Engine {
      * @param timingStats the timing sink selected when this tick started, so config changes during
      * worker execution do not split one tick across sinks.
      */
-    private void subTick(PlayerData[] batch, EntityConfig entityConfig, PlayerConfig playerConfig, TileEntityConfig tileEntityConfig, DebugConfig debugConfig, int currentTick, TickTimings timings, TimingStats timingStats) {
+    private void subTick(int worker, PlayerData[] batch, EntityConfig entityConfig, PlayerConfig playerConfig, TileEntityConfig tileEntityConfig, DebugConfig debugConfig, int currentTick, TickTimings timings, TimingStats timingStats) {
         TickTimingBatch batchTimings = timings == null ? TickTimingBatchNoOp.INSTANCE : new TickTimingBatch();
         long batchStartNanos = batchTimings.startBatch();
         try {
-            processTickForPlayers(batch, entityConfig, playerConfig, tileEntityConfig, debugConfig.showDebugParticles(), currentTick, batchTimings);
+            processTickForPlayers(batch, entityConfig, playerConfig, tileEntityConfig, debugConfig.showDebugParticles() ? worker : -1, currentTick, batchTimings);
         }
         finally {
             if (timings != null) {
@@ -256,6 +263,9 @@ public abstract class AsyncEngine implements Engine {
             }
             if (threadsRemaining == 0) {
                 try {
+                    if (debugConfig.showDebugParticles()) {
+                        particleProvider.finishTick();
+                    }
                     long completionNanos = System.nanoTime();
                     if (timings != null) {
                         TickTimingSnapshot snapshot = timings.snapshot(currentTickSupplier.getAsInt(), completionNanos);
@@ -324,7 +334,7 @@ public abstract class AsyncEngine implements Engine {
     }
 
     private void processTickForPlayers(PlayerData[] playerDataList, EntityConfig entityConfig, PlayerConfig playerConfig, TileEntityConfig tileEntityConfig,
-                                       boolean debugParticles, int currentTick, TickTimingBatch timings) {
+                                       int particleWorker, int currentTick, TickTimingBatch timings) {
 
         for (PlayerData playerData : playerDataList) {
             if (!playerData.isConnected()) {
@@ -349,21 +359,22 @@ public abstract class AsyncEngine implements Engine {
                 continue;
             }
             timings.incrementProcessedPlayers();
+            ParticleSpawner particles = particleWorker < 0 ? null : particleProvider.forObserver(particleWorker, playerData, playerLocation.world());
 
             try {
                 if (entityConfig.enabled()) {
                     long sectionStartNanos = timings.startEntitySection();
-                    checkEntities(playerData, playerLocation, entityConfig, debugParticles, blockView, currentTick, worldEpoch, timings);
+                    checkEntities(playerData, playerLocation, entityConfig, particles, blockView, currentTick, worldEpoch, timings);
                     timings.finishEntitySection(sectionStartNanos);
                 }
                 if (playerConfig.enabled()) {
                     long sectionStartNanos = timings.startPlayerSection();
-                    checkPlayers(playerData, playerLocation, playerConfig, debugParticles, blockView, currentTick, worldEpoch, timings);
+                    checkPlayers(playerData, playerLocation, playerConfig, particles, blockView, currentTick, worldEpoch, timings);
                     timings.finishPlayerSection(sectionStartNanos);
                 }
                 if (tileEntityConfig.enabled()) {
                     long sectionStartNanos = timings.startTileSection();
-                    checkTileEntities(playerData, playerLocation, tileEntityConfig, debugParticles, blockView, currentTick, worldEpoch, timings);
+                    checkTileEntities(playerData, playerLocation, tileEntityConfig, particles, blockView, currentTick, worldEpoch, timings);
                     timings.finishTileSection(sectionStartNanos);
                 }
             } finally {
@@ -374,7 +385,7 @@ public abstract class AsyncEngine implements Engine {
         }
     }
 
-    private void checkEntities(PlayerData player, Locatable playerLocation, EntityConfig entityConfig, boolean debugParticles, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
+    private void checkEntities(PlayerData player, Locatable playerLocation, EntityConfig entityConfig, ParticleSpawner particleSpawner, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
         EntityView<?> entityView = player.entityView();
         int alwaysShowRadiusSquared = entityConfig.alwaysShowRadiusSquared();
         int raycastRadiusSquared = entityConfig.raycastRadiusSquared();
@@ -389,13 +400,13 @@ public abstract class AsyncEngine implements Engine {
             }
 
             timings.incrementEntityRaycasts();
-            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(entityConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, debugParticles, entity.getYOffset(), blockView, playerLocation, entity, particleSpawner);
+            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(entityConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, particleSpawner != null, entity.getYOffset(), blockView, playerLocation, entity, particleSpawner);
             entityView.setVisibility(entity, canSee, currentTick, worldEpoch);
         });
         timings.addEntityChecked(checked);
     }
 
-    private void checkPlayers(PlayerData player, Locatable playerLocation, PlayerConfig playerConfig, boolean debugParticles, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
+    private void checkPlayers(PlayerData player, Locatable playerLocation, PlayerConfig playerConfig, ParticleSpawner particleSpawner, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
         EntityView<?> playerView = player.playerView();
         int alwaysShowRadiusSquared = playerConfig.alwaysShowRadiusSquared();
         int raycastRadiusSquared = playerConfig.raycastRadiusSquared();
@@ -409,7 +420,7 @@ public abstract class AsyncEngine implements Engine {
                 return;
             }
             timings.incrementPlayerRaycasts();
-            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(playerConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, debugParticles, 1.5f, blockView, playerLocation, otherPlayer, particleSpawner);
+            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(playerConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, particleSpawner != null, 1.5f, blockView, playerLocation, otherPlayer, particleSpawner);
             playerView.setVisibility(otherPlayer, canSee, currentTick, worldEpoch);
         });
         timings.addPlayerChecked(checked);
@@ -427,7 +438,7 @@ public abstract class AsyncEngine implements Engine {
         return true;
     }
 
-    private void checkTileEntities(PlayerData player, Locatable playerLocation, TileEntityConfig tileEntityConfig, boolean debugParticles, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
+    private void checkTileEntities(PlayerData player, Locatable playerLocation, TileEntityConfig tileEntityConfig, ParticleSpawner particleSpawner, BlockView blockView, int currentTick, int worldEpoch, TickTimingBatch timings) {
         long modeToken = blockView.tileEntityCheckModeToken();
         int alwaysShowRadiusSquared = tileEntityConfig.alwaysShowRadiusSquared();
         int raycastRadiusSquared = tileEntityConfig.raycastRadiusSquared();
@@ -438,7 +449,7 @@ public abstract class AsyncEngine implements Engine {
                 return BlockView.VisibilityResolver.HIDE;
             }
             timings.incrementTileRaycasts();
-            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(tileEntityConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, debugParticles, 0, blockView, playerLocation, tileEntityLocation, particleSpawner);
+            boolean canSee = RaycastUtil.raycastUnrolledAccumulated(tileEntityConfig.getMaxOccludingCount(), alwaysShowRadiusSquared, raycastRadiusSquared, particleSpawner != null, 0, blockView, playerLocation, tileEntityLocation, particleSpawner);
             return canSee ? BlockView.VisibilityResolver.SHOW : BlockView.VisibilityResolver.HIDE;
         });
         timings.addTileChecked(checked);

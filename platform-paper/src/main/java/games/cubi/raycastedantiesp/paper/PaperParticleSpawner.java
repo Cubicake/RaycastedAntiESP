@@ -8,33 +8,139 @@
 
 package games.cubi.raycastedantiesp.paper;
 
-import games.cubi.locatables.api.Locatable;
-import games.cubi.locatables.api.Spatial;
-import games.cubi.logs.Logger;
+import games.cubi.raycastedantiesp.core.config.DebugConfig;
+import games.cubi.raycastedantiesp.core.players.PlayerData;
+import games.cubi.raycastedantiesp.core.raycast.ParticleBuffers;
+import games.cubi.raycastedantiesp.core.raycast.ParticleBatch;
 import games.cubi.raycastedantiesp.core.raycast.ParticleSpawner;
-import games.cubi.raycastedantiesp.paper.locatables.LocatableAdapterUtils;
+import games.cubi.raycastedantiesp.core.raycast.ParticleSpawner.Colour;
+import games.cubi.utils.ImplementationRegistry;
+import games.cubi.utils.events.CubiKey;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
+import org.bukkit.Location;
 import org.bukkit.Particle;
-import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
-import java.util.Objects;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
-public class PaperParticleSpawner implements ParticleSpawner {
-    public void spawnParticleAt(Locatable locatable, Colour colour) {
-        Objects.requireNonNull(Bukkit.getWorld(locatable.world())).spawnParticle(Particle.DUST, locatable.x(), locatable.y(), locatable.z(), 0, toBukkitDust(colour));
+public class PaperParticleSpawner implements ParticleSpawner.Provider, Listener {
+    public static final ImplementationRegistry<Transformer> TRANSFORMERS = new ImplementationRegistry<>();
+
+    /** Each logical worker owns its transformer. Prepare once per observer, using only thread-safe APIs. */
+    public interface Transformer {
+        /** Return null if the observer's coordinates cannot be resolved. */
+        ParticleSpawner prepare(PlayerData observer, ParticleSpawner output);
     }
 
-    //While not strictly-speaking thread-safe since bukkit player data is accessed, this effectively just dispatches a packet and should not cause any issues when called async.
-    public void spawnParticleAt(UUID worldUUID, Spatial spatial, Colour colour) {
-        World world = Logger.requireNonNull(LocatableAdapterUtils.getWorld(worldUUID), "UUID resolved to nonexistent world", 2, PaperParticleSpawner.class);
-        world.spawnParticle(Particle.DUST, spatial.x(), spatial.y(), spatial.z(), 0, toBukkitDust(colour));
+    interface Sender {
+        /** A busy sender still owns the viewer's reusable batch. */
+        default boolean busy() { return false; }
+        void send(Player player, UUID world, ParticleBatch batch, long deadline);
     }
 
-    public void spawnParticleAt(UUID worldUUID, double x, double y, double z, Colour colour) {
-        World world = Logger.requireNonNull(LocatableAdapterUtils.getWorld(worldUUID), "UUID resolved to nonexistent world", 2, PaperParticleSpawner.class);
-        world.spawnParticle(Particle.DUST, x, y, z, 0, toBukkitDust(colour));
+    private static final long MAX_AGE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
+    private final Supplier<Transformer> transformers;
+    private final Supplier<Sender> senders;
+    private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
+    private final ParticleBuffers buffers = new ParticleBuffers();
+    private Transformer[] workers = new Transformer[0];
+
+    public PaperParticleSpawner() {
+        this(() -> PaperParticleSpawner::sendPaper);
+    }
+
+    PaperParticleSpawner(Supplier<Sender> senders) {
+        TRANSFORMERS.freeze();
+        CubiKey key = TRANSFORMERS.getDefaultKey();
+        transformers = () -> TRANSFORMERS.getFrom(key);
+        this.senders = senders;
+        Bukkit.getPluginManager().registerEvents(this, RaycastedAntiESP.get());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            viewers.put(player.getUniqueId(), new Viewer(player));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        viewers.put(player.getUniqueId(), new Viewer(player));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        viewers.remove(event.getPlayer().getUniqueId());
+    }
+
+    @Override
+    public void beginTick(int count) {
+        if (workers.length != count) {
+            workers = new Transformer[count];
+            for (int i = 0; i < count; i++) workers[i] = transformers.get();
+        }
+        buffers.beginTick(count, RaycastedAntiESP.getConfigManager().getDebugConfig().particleLimit());
+    }
+
+    @Override
+    public ParticleSpawner forObserver(int worker, PlayerData observer, UUID world) {
+        ParticleBatch batch = buffers.forWorld(worker, world);
+        return workers[worker].prepare(observer, batch);
+    }
+
+    @Override
+    public void finishTick() {
+        if (!buffers.publish(System.nanoTime())) return;
+        for (Viewer viewer : viewers.values()) viewer.schedule();
+    }
+
+    private final class Viewer {
+        private final Player player;
+        private volatile boolean scheduled;
+        private long lastDisplayed;
+        private ParticleBatch nearby;
+        private Sender sender;
+
+        private Viewer(Player player) {
+            this.player = player;
+        }
+
+        private void schedule() {
+            // Only the last engine worker schedules. The region always reads the newest completed tick.
+            if (scheduled) return;
+            scheduled = true;
+            player.getScheduler().run(RaycastedAntiESP.get(), task -> display(), () -> scheduled = false);
+        }
+
+        private void display() {
+            scheduled = false;
+            if (!player.isOnline() || !player.hasPermission("raycastedantiesp.debug.particles")) return;
+            DebugConfig debug = RaycastedAntiESP.getConfigManager().getDebugConfig();
+            if (!debug.showDebugParticles()) return;
+            if (sender == null) sender = senders.get();
+            if (sender.busy()) return;
+            if (nearby == null || nearby.limit() != debug.particleLimit()) nearby = new ParticleBatch(debug.particleLimit());
+            nearby.clear();
+            Location location = player.getLocation();
+            UUID world = location.getWorld().getUID();
+            lastDisplayed = buffers.copyNearbyTo(nearby, world, location.getX(), location.getY(), location.getZ(), 32, lastDisplayed);
+            if (nearby.size() == 0 || System.nanoTime() - lastDisplayed > MAX_AGE_NANOS) return;
+            sender.send(player, world, nearby, lastDisplayed + MAX_AGE_NANOS);
+        }
+    }
+
+    private static void sendPaper(Player player, UUID world, ParticleBatch batch, long deadline) {
+        for (int i = 0; i < batch.size(); i++) {
+            player.spawnParticle(Particle.DUST, batch.x(i), batch.y(i), batch.z(i), 0, toBukkitDust(batch.colour(i)));
+        }
     }
 
     private static final Particle.DustOptions RED_DUST = new Particle.DustOptions(Color.RED, 1);

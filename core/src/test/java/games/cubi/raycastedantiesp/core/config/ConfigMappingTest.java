@@ -34,6 +34,8 @@ class ConfigMappingTest {
 
         assertEquals(RootConfig.DEFAULT, node.get(RootConfig.class));
         assertEquals(RootConfig.DEFAULT.engineConfig().mode().getName(), node.node("engine", "mode").raw());
+        assertEquals(256, node.node("debug", "particle-limit").raw());
+        assertEquals("auto", node.node("debug", "particle-spawner").raw());
         assertInstanceOf(String.class, node.node("engine", "mode").raw());
         assertEquals("auto", node.node("location-source", "key").raw());
         assertNotNull(node.node("checks", "player", "enabled").comment());

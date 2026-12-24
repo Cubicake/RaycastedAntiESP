@@ -9,17 +9,25 @@
 package games.cubi.raycastedantiesp.core.config;
 
 import games.cubi.reconfigurate.Config;
+import games.cubi.reconfigurate.annotations.ConfigRange;
+import games.cubi.reconfigurate.annotations.RestartRequired;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Comment;
 
 @ConfigSerializable
 public record DebugConfig(
-        @Comment("Show raycast debug particles.")
+        @Comment("Show nearby raycast particles to players with raycastedantiesp.debug.particles.")
         boolean particles,
+        @Comment("Maximum debug particles per viewer per engine tick. Excess points are sampled across rays.")
+        @ConfigRange(min = 1, max = 2048)
+        int particleLimit,
+        @Comment("Use 'auto' to select the best available option, or a namespace:key to select the particle spawner at startup.")
+        @RestartRequired
+        ImplementationSelection particleSpawner,
         @Comment("Record and report engine timing information.")
         boolean timings
 ) implements Config {
-    public static final DebugConfig DEFAULT = new DebugConfig(false, false);
+    public static final DebugConfig DEFAULT = new DebugConfig(false, 256, ImplementationSelection.AUTO, false);
 
     public boolean showDebugParticles() {
         return particles;

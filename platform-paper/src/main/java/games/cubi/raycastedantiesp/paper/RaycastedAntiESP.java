@@ -15,6 +15,7 @@ import games.cubi.raycastedantiesp.core.Core;
 import games.cubi.raycastedantiesp.core.config.ConfigManager;
 import games.cubi.utils.events.CubiKey;
 import games.cubi.raycastedantiesp.core.players.PlayerRegistry;
+import games.cubi.raycastedantiesp.core.raycast.ParticleSpawner;
 import games.cubi.raycastedantiesp.paper.commands.Attribution;
 import games.cubi.raycastedantiesp.paper.commands.AttributionBrigadier;
 import games.cubi.raycastedantiesp.paper.commands.RaycastedAntiESPCommandBrigadier;
@@ -80,8 +81,15 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
     @Override
     public void onLoad() {
         config = ConfigManager.initialiseConfigManager(getDataFolder().toPath());
-        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(CubiKey.from(RaycastedAntiESP.class, "paper-api"), () -> new BukkitPlayerLocationSource(this));
         Plugin packetEvents = Bukkit.getPluginManager().getPlugin("packetevents");
+        // The first registered transport is the automatic fallback unless an addon selects another.
+        if (packetEvents != null) {
+            ParticleSpawner.REGISTRY.register(CubiKey.from(RaycastedAntiESP.class, "packetevents-particles"), () -> new PaperParticleSpawner(PacketEventsParticleSender::new));
+        }
+        CubiKey paper = CubiKey.from(RaycastedAntiESP.class, "paper-api");
+        ParticleSpawner.REGISTRY.register(paper, PaperParticleSpawner::new);
+        PaperParticleSpawner.TRANSFORMERS.register(paper, () -> (observer, output) -> output);
+        PlayerRegistry.PLAYER_LOCATION_SOURCE_REGISTRY.register(paper, () -> new BukkitPlayerLocationSource(this));
         if (packetEvents == null) {
             throw new IllegalStateException("PacketEvents is required but was not found.");
         }

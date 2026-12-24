@@ -10,18 +10,36 @@ package games.cubi.raycastedantiesp.core.raycast;
 
 import games.cubi.locatables.api.Locatable;
 import games.cubi.locatables.api.Spatial;
+import games.cubi.raycastedantiesp.core.players.PlayerData;
+import games.cubi.utils.ImplementationRegistry;
 
 import java.util.UUID;
 
 public interface ParticleSpawner {
+    /** Register during plugin load */
+    ImplementationRegistry<Provider> REGISTRY = new ImplementationRegistry<>();
+
+    interface Provider {
+        /** Called before scheduling workers. Worker indices are stable even if scheduler threads change. */
+        void beginTick(int workers);
+
+        ParticleSpawner forObserver(int worker, PlayerData observer, UUID world);
+
+        /** Called once by the last worker. */
+        void finishTick();
+    }
 
     enum Colour {
         RED, GREEN, BLUE,
     }
 
-    void spawnParticleAt(Locatable locatable, Colour colour);
+    default void spawnParticleAt(Locatable locatable, Colour colour) {
+        spawnParticleAt(locatable.world(), locatable, colour);
+    }
 
-    void spawnParticleAt(UUID world, Spatial spatial, Colour colour);
+    default void spawnParticleAt(UUID world, Spatial spatial, Colour colour) {
+        spawnParticleAt(world, spatial.x(), spatial.y(), spatial.z(), colour);
+    }
 
     void spawnParticleAt(UUID world, double x, double y, double z, Colour colour);
 }

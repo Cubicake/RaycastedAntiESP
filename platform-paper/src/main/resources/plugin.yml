@@ -8,6 +8,9 @@ authors: [ _Cubicake ]
 load: STARTUP
 website: https://cubi.games
 permissions:
+    raycastedantiesp.debug.particles:
+        description: View nearby raycast particles when debug particles are enabled.
+        default: op
     raycastedantiesp.command:
         description: Permission to use the /RaycastedAntiESP command
         default: op
