@@ -290,6 +290,8 @@ public class ConfigManager {
     }
 
     private RootConfig parseReadyConfig(ConfigCandidate candidate) {
+        candidate.repair(NodePath.path("block-processor", "track-all-blocks"), "full block tracking is currently unsupported");
+
         // Hiding sounds from hidden entities is currently unsupported.
         for (String section : List.of("player", "entity")) {
             candidate.repair(NodePath.path("checks", section, "hide-sounds-when-hidden"), "hiding sounds from hidden entities is currently unsupported");
