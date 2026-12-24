@@ -54,7 +54,7 @@ public abstract class AsyncEngine implements Engine {
         this.currentTickSupplier = currentTickSupplier;
         this.asyncRunner = asyncRunner;
         ParticleSpawner.REGISTRY.freeze();
-        CubiKey key = config.getDebugConfig().particleSpawner().resolve(ParticleSpawner.REGISTRY);
+        CubiKey key = config.getDebugConfig().particles().particleSpawner().resolve(ParticleSpawner.REGISTRY);
         Logger.info("Selecting debug particle spawner " + key, 4, AsyncEngine.class);
         particleProvider = ParticleSpawner.REGISTRY.getFrom(key);
     }
