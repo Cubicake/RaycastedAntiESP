@@ -62,7 +62,7 @@ class ConfigManagerTest {
     @Test
     void malformedSectionsUseTheirDefaultsWithoutLosingOtherOverrides() throws IOException {
         CommentedConfigurationNode node = defaultNode();
-        boolean particles = !RootConfig.DEFAULT.debugConfig().particles();
+        boolean particles = !RootConfig.DEFAULT.debugConfig().particles().enabled();
         node.node("logging").raw("invalid");
         node.node("updates").raw(List.of("invalid"));
         node.node("checks", "player").comment("User-authored comment").raw("invalid");
@@ -290,7 +290,7 @@ class ConfigManagerTest {
         CommentedConfigurationNode edited = loadNode();
         CommentedConfigurationNode excludedTypes = edited.node("checks", "entity", "excluded-types");
         excludedTypes.raw(excludedTypes.getList(String.class).reversed());
-        boolean particles = !manager.getDebugConfig().particles();
+        boolean particles = !manager.getDebugConfig().particles().enabled();
         edited.node("debug", "particles").raw(particles);
         saveNode(edited);
 
@@ -377,7 +377,7 @@ class ConfigManagerTest {
     void commandSectionsFillMissingFieldsAndNullUsesTheFieldDefault() {
         ConfigManager manager = earlyManager();
         manager.completeInitialLoad();
-        boolean particles = !RootConfig.DEFAULT.debugConfig().particles();
+        boolean particles = !RootConfig.DEFAULT.debugConfig().particles().enabled();
 
         ConfigManager.SetConfigResult sectionResult = manager.setConfigValue(
                 "debug",
