@@ -28,6 +28,7 @@ import games.cubi.raycastedantiesp.paper.UpdateChecker;
 import games.cubi.raycastedantiesp.paper.utils.PaperScheduler;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
 import net.strokkur.commands.*;
 import net.strokkur.commands.arguments.IntArg;
@@ -148,7 +149,7 @@ public class RaycastedAntiESPCommand {
             PlayerData playerData = PlayerRegistry.get().getPlayerData(player.getUniqueId());
             Entity closestEntity = player.getNearbyEntities(10,10,10).getFirst();
             if (closestEntity == null) return;
-            player.sendRichMessage("Closest entity is "+closestEntity.getName());
+            player.sendRichMessage("Closest entity is <name>", Placeholder.component("name", closestEntity.name()));
             Spatial entityPosition = playerData.entityView().getPosition(closestEntity.getUniqueId());
             Location bukkitLoc = closestEntity.getLocation().clone();
             player.sendRichMessage("Entity location according to PacketEvents is "+entityPosition);
@@ -356,7 +357,7 @@ public class RaycastedAntiESPCommand {
 
         @Executes("entity-uuid-raw")
         void getFromRawUUID(String entityUUIDraw, CommandSender sender) {
-            sender.sendRichMessage("<white>Searching all connected player views for entity UUID " + entityUUIDraw + ":");
+            sender.sendRichMessage("<white>Searching all connected player views for entity UUID <uuid>:", Placeholder.unparsed("uuid", entityUUIDraw));
             UUID entityUUID = UUID.fromString(entityUUIDraw);
             getFromUUID(entityUUID, sender);
         }
@@ -415,16 +416,16 @@ public class RaycastedAntiESPCommand {
 
         private void sendTrackedEntityMatch(CommandSender sender, PlayerData playerData, String viewName, TrackedEntity<?> entity) {
             sender.sendRichMessage("<green>Match for viewer <white>" + describeViewer(playerData.getPlayerUUID()) + "<green> in <white>" + viewName + "<green>:");
-            sender.sendRichMessage("<gray>According to PacketEvents: <white>" + entity);
+            sender.sendRichMessage("<gray>According to PacketEvents: <white><data>", Placeholder.unparsed("data", String.valueOf(entity)));
         }
 
         private void sendBukkitEntityData(CommandSender sender, Entity entity) {
-            sender.sendRichMessage("<gray>According to Bukkit: <white>" + entity);
+            sender.sendRichMessage("<gray>According to Bukkit: <white><data>", Placeholder.unparsed("data", String.valueOf(entity)));
             sender.sendRichMessage("<gray>Entity ID: <white>" + entity.getEntityId());
             sender.sendRichMessage("<gray>Entity UUID: <white>" + entity.getUniqueId());
             sender.sendRichMessage("<gray>Entity type: <white>" + entity.getType());
-            sender.sendRichMessage("<gray>Entity name: <white>" + entity.getName());
-            sender.sendRichMessage("<gray>Entity string: <white>" + entity.getAsString());
+            sender.sendRichMessage("<gray>Entity name: <white><name>", Placeholder.component("name", entity.name()));
+            sender.sendRichMessage("<gray>Entity string: <white><data>", Placeholder.unparsed("data", String.valueOf(entity.getAsString())));
         }
 
         private String describeViewer(UUID playerUUID) {
