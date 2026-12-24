@@ -14,9 +14,9 @@ permissions:
     raycastedantiesp.command:
         description: Permission to use the /RaycastedAntiESP command
         default: op
-    raycastedantiesp.bypass:
-        description: Permission to bypass all checks. A restart is needed to apply this permission.
-        default: false
+    #raycastedantiesp.bypass:
+    #    description: Permission to bypass all checks. A restart is needed to apply this permission.
+    #    default: false
     raycastedantiesp.updatecheck:
         description: Permission to check for plugin updates
         default: op

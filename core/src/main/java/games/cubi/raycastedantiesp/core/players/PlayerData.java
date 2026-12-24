@@ -27,7 +27,7 @@ public class PlayerData {
 
     private final UUID playerUUID;
     private final int joinTick;
-    private volatile boolean hasBypassPermission;
+    //private volatile boolean hasBypassPermission;
     private volatile boolean connected;
     private final PlayerLocatable playerLocation;
 
@@ -42,7 +42,7 @@ public class PlayerData {
     PlayerData(UUID player, boolean hasBypassPermission, int joinTick, int selfEntityID, PlayerRegistry.SelfEntityCreator selfEntityCreator) {
         this.joinTick = joinTick;
         this.playerUUID = player;
-        this.hasBypassPermission = hasBypassPermission;
+        //this.hasBypassPermission = hasBypassPermission;
         connected = true;
 
         IntSupplier worldEpochSupplier = this::acquireWorldEpoch;
@@ -132,7 +132,8 @@ public class PlayerData {
     }
 
     public boolean hasBypassPermission() {
-        return hasBypassPermission;
+        return false;
+        //return hasBypassPermission;
     }
 
     public int getJoinTick() {
@@ -177,7 +178,7 @@ public class PlayerData {
     }
 
     public void setBypassPermission(boolean hasBypassPermission) {
-        this.hasBypassPermission = hasBypassPermission;
+        //this.hasBypassPermission = hasBypassPermission;
     } //todo: need to link up
 
     @Override
