@@ -109,7 +109,8 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
         ViewRegistry.initialise(worldEpoch -> new PacketEventsBlockView(blockInfoResolver, trackAllBlocks, worldEpoch), PacketEventsEntityView::createEntityView, PacketEventsEntityView::createPlayerView);
         PacketEventsCommonViewController.initialise(new PaperPacketEventsCommonViewController(currentTickSupplier));
         packetEventsController = new PaperPacketEventsEntityViewController(currentTickSupplier);
-        PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks, currentTickSupplier, packetConfig.shouldReconstructMultiBlockCoordinates());
+        PaperPacketEventsBlockViewController blockController = new PaperPacketEventsBlockViewController(blockInfoResolver, trackAllBlocks,
+                currentTickSupplier, packetConfig.shouldReconstructMultiBlockCoordinates(), config.getTileEntityConfig());
         // The entity controller must see each packet before the block controller.
         packetListeners = PacketEvents.getAPI().getEventManager().registerListeners(
                 packetEventsController.asAbstract(PacketListenerPriority.HIGHEST),

@@ -197,6 +197,31 @@ class ConfigManagerTest {
     }
 
     @Test
+    void replacementBlocksLoadForExistingAndCustomDimensionsOnRestart() throws IOException {
+        var old = defaultNode();
+        old.node("checks", "tile-entity").removeChild("replacement-blocks");
+        saveNode(old);
+        var manager = earlyManager();
+        manager.completeInitialLoad();
+        assertEquals(RootConfig.DEFAULT.checksConfig().tileEntityConfig().replacementBlocks(),
+                manager.getTileEntityConfig().replacementBlocks());
+
+        var node = loadNode();
+        var rule = node.node("checks", "tile-entity", "replacement-blocks", "custom:moon");
+        rule.node("above").raw("minecraft:end_stone");
+        rule.node("below").raw("minecraft:stone");
+        rule.node("split-y-level").raw(-12);
+        saveNode(node);
+        assertThrows(ConfigLoadException.class, manager::load);
+        var restarted = earlyManager();
+        restarted.completeInitialLoad();
+        var blocks = restarted.getTileEntityConfig().replacementBlocks().get("custom:moon");
+        assertEquals(-12, blocks.splitYLevel());
+        assertEquals("minecraft:end_stone", blocks.above());
+        assertEquals("minecraft:stone", blocks.below());
+    }
+
+    @Test
     void playerEntityAndChunkSectionTogglesRequireRestart() throws IOException {
         CommentedConfigurationNode startup = defaultNode();
         startup.node("block-processor", "track-all-blocks").raw(true);
@@ -459,7 +484,7 @@ class ConfigManagerTest {
         for (String path : List.of(
                 "engine.mode", "block-processor.mode", "block-processor.track-all-blocks", "location-source.key",
                 "checks.player.enabled", "checks.entity.enabled", "checks.chunk-section.enabled",
-                "checks.entity.excluded-types", "checks.tile-entity.excluded-blocks")) {
+                "checks.entity.excluded-types", "checks.tile-entity.excluded-blocks", "checks.tile-entity.replacement-blocks")) {
             String comment = saved.node((Object[]) path.split("\\.")).comment();
             assertNotNull(comment, path);
             assertEquals(1, comment.lines().filter(RESTART_NOTICE::equals).count(), path);

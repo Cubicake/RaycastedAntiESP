@@ -9,26 +9,45 @@
 package games.cubi.raycastedantiesp.paper.packets;
 
 import com.github.retrooper.packetevents.resources.ResourceLocation;
+import games.cubi.logs.Logger;
+import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig;
+import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig.ReplacementBlocks;
+import net.kyori.adventure.key.InvalidKeyException;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
+import java.util.function.ToIntFunction;
 
 final class HiddenBlockDisguises {
-    private static final ResourceLocation NETHER = ResourceLocation.minecraft("the_nether");
-    private static final ResourceLocation END = ResourceLocation.minecraft("the_end");
+    private static final String OVERWORLD = "minecraft:overworld";
 
-    private final IntUnaryOperator overworld;
-    private final IntUnaryOperator nether;
-    private final IntUnaryOperator end;
+    private final Map<ResourceLocation, IntUnaryOperator> dimensions;
+    private final IntUnaryOperator fallback;
 
-    HiddenBlockDisguises(int stone, int deepslate, int netherrack, int endStone) {
-        overworld = y -> y > 0 ? stone : deepslate;
-        nether = y -> netherrack;
-        end = y -> endStone;
+    HiddenBlockDisguises(Map<String, ReplacementBlocks> rules, ToIntFunction<String> blockId) {
+        var resolved = new HashMap<ResourceLocation, IntUnaryOperator>();
+        rules.forEach((key, blocks) -> {
+            try {
+                var name = new ResourceLocation(key);
+                resolved.put(name, resolve(blocks, blockId));
+            } catch (IllegalArgumentException | InvalidKeyException e) {
+                Logger.warning("Ignoring checks.tile-entity.replacement-blocks entry '" + key + "': " + e.getMessage(),
+                        4, HiddenBlockDisguises.class);
+            }
+        });
+        dimensions = Map.copyOf(resolved);
+        var overworld = dimensions.get(new ResourceLocation(OVERWORLD));
+        fallback = overworld != null ? overworld : resolve(TileEntityConfig.DEFAULT.replacementBlocks().get(OVERWORLD), blockId);
+    }
+
+    private static IntUnaryOperator resolve(ReplacementBlocks blocks, ToIntFunction<String> blockId) {
+        int above = blockId.applyAsInt(blocks.above());
+        int below = blockId.applyAsInt(blocks.below());
+        return y -> y > blocks.splitYLevel() ? above : below;
     }
 
     IntUnaryOperator forDimension(ResourceLocation name) {
-        if (END.equals(name)) return end;
-        if (NETHER.equals(name)) return nether;
-        return overworld;
+        return name == null ? fallback : dimensions.getOrDefault(name, fallback);
     }
 }

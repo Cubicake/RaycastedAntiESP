@@ -10,20 +10,23 @@ package games.cubi.raycastedantiesp.paper.packets;
 
 import com.github.retrooper.packetevents.protocol.player.User;
 import games.cubi.raycastedantiesp.core.chunks.BlockInfoResolver;
+import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig;
 import games.cubi.raycastedantiesp.packetevents.viewcontrollers.PacketEventsBlockViewController;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
-import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 
 import java.util.function.IntSupplier;
 import java.util.function.IntUnaryOperator;
 
 public class PaperPacketEventsBlockViewController extends PacketEventsBlockViewController {
-    private final HiddenBlockDisguises disguises = new HiddenBlockDisguises(
-            blockId(Material.STONE), blockId(Material.DEEPSLATE),
-            blockId(Material.NETHERRACK), blockId(Material.END_STONE));
+    private final HiddenBlockDisguises disguises;
 
-    public PaperPacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks, IntSupplier currentTickSupplier, boolean reconstructMultiBlockCoordinates) {
+    public PaperPacketEventsBlockViewController(BlockInfoResolver blockInfoResolver, boolean trackAllBlocks,
+                                               IntSupplier currentTickSupplier, boolean reconstructMultiBlockCoordinates,
+                                               TileEntityConfig config) {
         super(blockInfoResolver, trackAllBlocks, currentTickSupplier, reconstructMultiBlockCoordinates);
+        disguises = new HiddenBlockDisguises(config.replacementBlocks(), name -> blockId(name, blockInfoResolver));
     }
 
     @Override
@@ -32,7 +35,15 @@ public class PaperPacketEventsBlockViewController extends PacketEventsBlockViewC
         return disguises.forDimension(dimension == null ? null : dimension.getName());
     }
 
-    private static int blockId(Material material) {
-        return SpigotConversionUtil.fromBukkitBlockData(material.createBlockData()).getGlobalId();
+    private static int blockId(String name, BlockInfoResolver resolver) {
+        var key = NamespacedKey.fromString(name);
+        var block = key == null ? null : Registry.BLOCK.get(key);
+        if (block == null) throw new IllegalArgumentException("Unknown block " + name);
+        var data = block.createBlockData();
+        int id = SpigotConversionUtil.fromBukkitBlockData(data).getGlobalId();
+        if (data.getMaterial().isAir() || resolver.hasBlockEntityData(id)) {
+            throw new IllegalArgumentException("Air and tile entities cannot be replacements: " + name);
+        }
+        return id;
     }
 }

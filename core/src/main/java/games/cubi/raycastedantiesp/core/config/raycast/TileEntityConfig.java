@@ -14,6 +14,8 @@ import org.spongepowered.configurate.objectmapping.meta.Comment;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @ConfigSerializable
 public record TileEntityConfig(
@@ -25,14 +27,31 @@ public record TileEntityConfig(
                 + "Omitted properties are wildcards. All specified properties must match. Specify every property to select one exact state.\n"
                 + "A block is excluded if any list entry matches.")
         @RestartRequired
-        List<BlockSelector> excludedBlocks
+        List<BlockSelector> excludedBlocks,
+        @Comment("Replacement blocks by dimension type. Use namespaced dimension and block keys.\n"
+                + "The lower block applies at or below split-y-level. Unknown dimensions use the overworld rule.")
+        @RestartRequired
+        Map<String, ReplacementBlocks> replacementBlocks
 ) implements RaycastConfig {
     public static final TileEntityConfig DEFAULT = new TileEntityConfig(
             new RaycastSettings(true, (byte) 3, (short) 8, (short) 64, (short) 24, (short) -1),
-            List.of(BlockSelector.parse("minecraft:beacon"))
+            List.of(BlockSelector.parse("minecraft:beacon")),
+            Map.of(
+                    "minecraft:overworld", new ReplacementBlocks("minecraft:stone", "minecraft:deepslate", 0),
+                    "minecraft:the_nether", new ReplacementBlocks("minecraft:netherrack", "minecraft:netherrack", 0),
+                    "minecraft:the_end", new ReplacementBlocks("minecraft:end_stone", "minecraft:end_stone", 0))
     );
 
     public TileEntityConfig {
         excludedBlocks = List.copyOf(excludedBlocks);
+        replacementBlocks = Map.copyOf(replacementBlocks);
+    }
+
+    @ConfigSerializable
+    public record ReplacementBlocks(String above, String below, int splitYLevel) {
+        public ReplacementBlocks {
+            Objects.requireNonNull(above, "above");
+            Objects.requireNonNull(below, "below");
+        }
     }
 }
