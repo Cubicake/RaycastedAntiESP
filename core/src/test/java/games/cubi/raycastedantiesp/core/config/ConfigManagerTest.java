@@ -250,6 +250,22 @@ class ConfigManagerTest {
     }
 
     @Test
+    void includedBlocksTakeEffectOnRestart() {
+        ConfigManager manager = earlyManager();
+        manager.completeInitialLoad();
+        BlockSelector table = BlockSelector.parse("minecraft:crafting_table");
+
+        var result = manager.addConfigListValue("checks.tile-entity.included-blocks", table.toString());
+
+        assertTrue(result.success());
+        assertTrue(result.restartRequired());
+        assertTrue(manager.getTileEntityConfig().includedBlocks().isEmpty());
+        ConfigManager restarted = earlyManager();
+        restarted.completeInitialLoad();
+        assertEquals(List.of(table), restarted.getTileEntityConfig().includedBlocks());
+    }
+
+    @Test
     void excludedBlockMutationIsSavedForRestartWithoutChangingActiveSnapshot() throws IOException {
         ConfigManager manager = earlyManager();
         manager.completeInitialLoad();
@@ -459,7 +475,7 @@ class ConfigManagerTest {
         for (String path : List.of(
                 "engine.mode", "block-processor.mode", "block-processor.track-all-blocks", "location-source.key",
                 "checks.player.enabled", "checks.entity.enabled", "checks.chunk-section.enabled",
-                "checks.entity.excluded-types", "checks.tile-entity.excluded-blocks")) {
+                "checks.entity.excluded-types", "checks.tile-entity.excluded-blocks", "checks.tile-entity.included-blocks")) {
             String comment = saved.node((Object[]) path.split("\\.")).comment();
             assertNotNull(comment, path);
             assertEquals(1, comment.lines().filter(RESTART_NOTICE::equals).count(), path);

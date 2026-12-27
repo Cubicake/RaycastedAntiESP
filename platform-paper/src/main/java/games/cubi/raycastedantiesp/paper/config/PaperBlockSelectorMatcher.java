@@ -47,7 +47,7 @@ public final class PaperBlockSelectorMatcher implements Predicate<BlockData> {
     }
 
     private void warnUnresolved(BlockSelector selector) {
-        Logger.warning("Unknown block selector '" + selector + "' in checks.tile-entity.excluded-blocks; ignoring it on this server.", 4,
+        Logger.warning("Unknown block selector '" + selector + "' in checks.tile-entity; ignoring it on this server.", 4,
                 PaperBlockSelectorMatcher.class);
     }
 }

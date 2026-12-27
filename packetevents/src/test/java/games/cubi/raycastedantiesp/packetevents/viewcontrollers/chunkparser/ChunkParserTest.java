@@ -49,7 +49,7 @@ class ChunkParserTest {
 
         @Override
         public boolean isTileEntity(int blockStateID) {
-            return blockStateID == 99;
+            return blockStateID == 99 || blockStateID == 101;
         }
 
         @Override
@@ -246,6 +246,24 @@ class ChunkParserTest {
         var mutatingTracked = mutatingView.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(3, 2, 1));
         assertFalse(mutatingTracked.visible());
         assertFalse(mutatingTracked.clientVisible());
+    }
+
+    @Test
+    void occlusionParserMasksIncludedBlockWithoutBlockEntityData() {
+        UUID world = UUID.randomUUID();
+        Chunk_v1_18 section = airSection();
+        section.set(3, 2, 1, 101);
+        Column column = new Column(0, 0, true, new BaseChunk[]{section}, new TileEntity[0]);
+        PacketEventsBlockView view = new PacketEventsBlockView(RESOLVER, false, STABLE_WORLD_EPOCH);
+        view.applyTileEntityCheckMode(true, 0, unused -> {});
+
+        Column replacement = new OcclusionChunkParser(RESOLVER, ignored -> 1).parse(view, world, column, 0);
+
+        assertNotNull(replacement);
+        assertEquals(1, section.getBlockId(3, 2, 1));
+        assertEquals(0, replacement.getTileEntities().length);
+        var tracked = view.getTrackedTileEntity(world, new ImmutableBlockSpatialImpl(3, 2, 1));
+        assertFalse(tracked.clientVisible());
     }
 
     @Test

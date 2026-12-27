@@ -115,6 +115,7 @@ public final class RaycastedAntiESP extends JavaPlugin implements CommandExecuto
         config.completeInitialLoad();
         PaperEntityTypeExclusionResolver.resolveAndInitialise(config.getEntityConfig().excludedTypes());
         PacketEventsPaperBlockInfoResolver blockInfoResolver = new PacketEventsPaperBlockInfoResolver(
+                new PaperBlockSelectorMatcher(config.getTileEntityConfig().includedBlocks()),
                 new PaperBlockSelectorMatcher(config.getTileEntityConfig().excludedBlocks())
         );
         boolean trackAllBlocks = config.getBlockProcessorConfig().trackAllBlocks();

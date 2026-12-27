@@ -25,14 +25,21 @@ public record TileEntityConfig(
                 + "Omitted properties are wildcards. All specified properties must match. Specify every property to select one exact state.\n"
                 + "A block is excluded if any list entry matches.")
         @RestartRequired
-        List<BlockSelector> excludedBlocks
+        List<BlockSelector> excludedBlocks,
+        @Comment("Additional blocks to hide and reveal like tile entities, e.g. minecraft:crafting_table.\n"
+                + "Uses the same selectors as excluded-blocks. Exclusions take priority. Air is ignored.\n"
+                + "Choose sparse blocks. Every matching position is tracked per viewer.")
+        @RestartRequired
+        List<BlockSelector> includedBlocks
 ) implements RaycastConfig {
     public static final TileEntityConfig DEFAULT = new TileEntityConfig(
             new RaycastSettings(true, (byte) 3, (short) 8, (short) 64, (short) 24, (short) -1),
-            List.of(BlockSelector.parse("minecraft:beacon"))
+            List.of(BlockSelector.parse("minecraft:beacon")),
+            List.of()
     );
 
     public TileEntityConfig {
         excludedBlocks = List.copyOf(excludedBlocks);
+        includedBlocks = List.copyOf(includedBlocks);
     }
 }
