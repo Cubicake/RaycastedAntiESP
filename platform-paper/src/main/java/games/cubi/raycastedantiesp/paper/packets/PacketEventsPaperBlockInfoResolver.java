@@ -25,17 +25,18 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
     private final boolean[] occlusionArray;
     /** Raw Bukkit TileState capability, before plugin config overrides. */
     private final boolean[] rawTileEntityArray;
-    /** Anti-ESP managed tile entity state, after configured exclusions. */
+    /** Anti-ESP managed tile entity state, after configured inclusions and exclusions. */
     private final boolean[] tileEntityArray;
 
-    public PacketEventsPaperBlockInfoResolver(Predicate<BlockData> excludedBlocks) {
-        BlockInfoArrays result = iterateBlockStates(Objects.requireNonNull(excludedBlocks, "excludedBlocks"));
+    public PacketEventsPaperBlockInfoResolver(Predicate<BlockData> includedBlocks, Predicate<BlockData> excludedBlocks) {
+        BlockInfoArrays result = iterateBlockStates(Objects.requireNonNull(includedBlocks, "includedBlocks"),
+                Objects.requireNonNull(excludedBlocks, "excludedBlocks"));
         occlusionArray = result.occluding;
         rawTileEntityArray = result.rawTileEntity;
         tileEntityArray = result.managedTileEntity;
     }
 
-    private BlockInfoArrays iterateBlockStates(Predicate<BlockData> excludedBlocks) {
+    private BlockInfoArrays iterateBlockStates(Predicate<BlockData> includedBlocks, Predicate<BlockData> excludedBlocks) {
         boolean run = true;
         int airs = 0;
         int lastNonAirID = 0;
@@ -67,7 +68,8 @@ public class PacketEventsPaperBlockInfoResolver implements BlockInfoResolver {
             try {
                 boolean isTileEntity = blockData.createBlockState() instanceof TileState;
                 rawTileEntity.put(iterator, isTileEntity);
-                managedTileEntity.put(iterator, isTileEntity && !excludedBlocks.test(blockData));
+                boolean managed = isTileEntity || (!material.isAir() && includedBlocks.test(blockData));
+                managedTileEntity.put(iterator, managed && !excludedBlocks.test(blockData));
             } catch (Exception a) {
                 rawTileEntity.put(iterator, false);
                 managedTileEntity.put(iterator, false);
