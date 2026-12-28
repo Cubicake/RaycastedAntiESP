@@ -13,10 +13,11 @@ import games.cubi.raycastedantiesp.core.view.BlockView;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 public interface ChunkParser {
     /**
      * Populates the view from the column and returns a replacement only when the outgoing packet was mutated.
      */
-    @Nullable Column parse(BlockView blockView, UUID world, Column column, int minimumSectionY);
+    @Nullable Column parse(BlockView blockView, UUID world, Column column, int minimumSectionY, IntUnaryOperator hiddenBlockIDs);
 }

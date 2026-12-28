@@ -11,8 +11,6 @@ import java.util.regex.Pattern;
  * A namespaced block key, optionally restricted by property values. Omitted properties match any value.
  */
 public record BlockSelector(String value) {
-    private static final Pattern NAMESPACE = Pattern.compile("[a-z0-9_.-]+");
-    private static final Pattern PATH = Pattern.compile("[a-z0-9/._-]+");
     private static final Pattern PROPERTY = Pattern.compile("[a-z0-9_]+");
 
     public BlockSelector {
@@ -44,7 +42,7 @@ public record BlockSelector(String value) {
             if (input.indexOf(']') >= 0) {
                 throw new IllegalArgumentException("Unexpected closing bracket in block selector");
             }
-            validateBlockKey(input);
+            NamespacedKey.validate(input);
             return;
         }
         if (!input.endsWith("]") || input.indexOf('[', openingBracket + 1) >= 0
@@ -57,7 +55,7 @@ public record BlockSelector(String value) {
             throw new IllegalArgumentException("Block-state properties cannot be empty");
         }
 
-        validateBlockKey(input.substring(0, openingBracket));
+        NamespacedKey.validate(input.substring(0, openingBracket));
         Set<String> properties = new HashSet<>();
         for (String assignment : propertyText.split(",", -1)) {
             int equals = assignment.indexOf('=');
@@ -70,17 +68,6 @@ public record BlockSelector(String value) {
                 throw new IllegalArgumentException("Duplicate block property '" + name + "'");
             }
         }
-    }
-
-    private static String validateBlockKey(String blockKey) {
-        Objects.requireNonNull(blockKey, "blockKey");
-        int separator = blockKey.indexOf(':');
-        if (separator <= 0 || separator != blockKey.lastIndexOf(':') || separator == blockKey.length() - 1
-                || !NAMESPACE.matcher(blockKey.substring(0, separator)).matches()
-                || !PATH.matcher(blockKey.substring(separator + 1)).matches()) {
-            throw new IllegalArgumentException("Invalid namespaced block key '" + blockKey + "'");
-        }
-        return blockKey;
     }
 
     private static String validateProperty(String value, String description) {
