@@ -1,6 +1,7 @@
 package games.cubi.raycastedantiesp.core.config;
 
 import games.cubi.raycastedantiesp.core.config.engine.EngineMode;
+import games.cubi.raycastedantiesp.core.config.raycast.NamespacedKey;
 import games.cubi.raycastedantiesp.core.config.raycast.BlockSelector;
 import games.cubi.reconfigurate.ConfigLoadException;
 import org.geysermc.configurate.yaml.NodeStyle;
@@ -215,10 +216,23 @@ class ConfigManagerTest {
         assertThrows(ConfigLoadException.class, manager::load);
         var restarted = earlyManager();
         restarted.completeInitialLoad();
-        var blocks = restarted.getTileEntityConfig().replacementBlocks().get("custom:moon");
+        var blocks = restarted.getTileEntityConfig().replacementBlocks().get(new NamespacedKey("custom:moon"));
         assertEquals(-12, blocks.splitYLevel());
         assertEquals("minecraft:end_stone", blocks.above());
         assertEquals("minecraft:stone", blocks.below());
+    }
+
+    @Test
+    void malformedReplacementDimensionIsRepairedAtLoad() throws IOException {
+        var node = defaultNode();
+        var rules = node.node("checks", "tile-entity", "replacement-blocks");
+        rules.node("Invalid:dimension").from(rules.node("minecraft:overworld"));
+        saveNode(node);
+        var manager = earlyManager();
+        manager.completeInitialLoad();
+        assertEquals(RootConfig.DEFAULT.checksConfig().tileEntityConfig().replacementBlocks(),
+                manager.getTileEntityConfig().replacementBlocks());
+        assertTrue(loadNode().node("checks", "tile-entity", "replacement-blocks", "Invalid:dimension").virtual());
     }
 
     @Test

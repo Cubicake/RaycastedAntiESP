@@ -31,15 +31,15 @@ public record TileEntityConfig(
         @Comment("Replacement blocks by dimension type. Use namespaced dimension and block keys.\n"
                 + "The lower block applies at or below split-y-level. Unknown dimensions use the overworld rule.")
         @RestartRequired
-        Map<String, ReplacementBlocks> replacementBlocks
+        Map<NamespacedKey, ReplacementBlocks> replacementBlocks
 ) implements RaycastConfig {
     public static final TileEntityConfig DEFAULT = new TileEntityConfig(
             new RaycastSettings(true, (byte) 3, (short) 8, (short) 64, (short) 24, (short) -1),
             List.of(BlockSelector.parse("minecraft:beacon")),
             Map.of(
-                    "minecraft:overworld", new ReplacementBlocks("minecraft:stone", "minecraft:deepslate", 0),
-                    "minecraft:the_nether", new ReplacementBlocks("minecraft:netherrack", "minecraft:netherrack", 0),
-                    "minecraft:the_end", new ReplacementBlocks("minecraft:end_stone", "minecraft:end_stone", 0))
+                    new NamespacedKey("minecraft:overworld"), new ReplacementBlocks("minecraft:stone", "minecraft:deepslate", 0),
+                    new NamespacedKey("minecraft:the_nether"), new ReplacementBlocks("minecraft:netherrack", "minecraft:netherrack", 0),
+                    new NamespacedKey("minecraft:the_end"), new ReplacementBlocks("minecraft:end_stone", "minecraft:end_stone", 0))
     );
 
     public TileEntityConfig {

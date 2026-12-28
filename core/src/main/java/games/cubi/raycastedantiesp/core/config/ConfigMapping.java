@@ -2,6 +2,7 @@ package games.cubi.raycastedantiesp.core.config;
 
 import games.cubi.raycastedantiesp.core.config.engine.EngineMode;
 import games.cubi.raycastedantiesp.core.config.raycast.BlockSelector;
+import games.cubi.raycastedantiesp.core.config.raycast.NamespacedKey;
 import games.cubi.reconfigurate.ConfigMapper;
 import games.cubi.utils.events.CubiKey;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +36,7 @@ final class ConfigMapping {
     private static ConfigurationOptions createOptions() {
         TypeSerializerCollection serializers = ConfigMapper.serializerBuilder()
                 .registerExact(BlockSelector.class, blockSelectorSerializer())
+                .registerExact(NamespacedKey.class, namespacedKeySerializer())
                 .registerExact(CubiKey.class, cubiKeySerializer())
                 .registerExact(ImplementationSelection.class, implementationSelectionSerializer())
                 .registerExact(EngineMode.class, ConfigMapper.enumSerializer(EngineMode::fromString, EngineMode::getName))
@@ -66,6 +68,27 @@ final class ConfigMapping {
             @Override
             public void serialize(@NotNull Type expectedType, BlockSelector value, @NotNull ConfigurationNode node) {
                 node.raw(value == null ? null : value.toString());
+            }
+        };
+    }
+
+    private static TypeSerializer<NamespacedKey> namespacedKeySerializer() {
+        return new TypeSerializer<>() {
+            @Override
+            public NamespacedKey deserialize(@NotNull Type type, @NotNull ConfigurationNode node) throws SerializationException {
+                if (!(node.rawScalar() instanceof String key)) {
+                    throw new SerializationException(type, "Expected a namespaced key");
+                }
+                try {
+                    return new NamespacedKey(key);
+                } catch (IllegalArgumentException ex) {
+                    throw new SerializationException(type, ex.getMessage(), ex);
+                }
+            }
+
+            @Override
+            public void serialize(@NotNull Type type, NamespacedKey key, @NotNull ConfigurationNode node) {
+                node.raw(key == null ? null : key.value());
             }
         };
     }

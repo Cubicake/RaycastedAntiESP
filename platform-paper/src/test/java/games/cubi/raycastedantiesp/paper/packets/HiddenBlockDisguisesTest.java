@@ -9,6 +9,7 @@
 package games.cubi.raycastedantiesp.paper.packets;
 
 import com.github.retrooper.packetevents.resources.ResourceLocation;
+import games.cubi.raycastedantiesp.core.config.raycast.NamespacedKey;
 import games.cubi.raycastedantiesp.core.config.raycast.TileEntityConfig;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ class HiddenBlockDisguisesTest {
     void selectsDisguiseByDimensionAndHeight() {
         int stone = 1, deepslate = 2, netherrack = 3, endStone = 4;
         var rules = new HashMap<>(TileEntityConfig.DEFAULT.replacementBlocks());
-        rules.put("custom:moon", new TileEntityConfig.ReplacementBlocks("minecraft:end_stone", "minecraft:stone", -12));
+        rules.put(new NamespacedKey("custom:moon"), new TileEntityConfig.ReplacementBlocks("minecraft:end_stone", "minecraft:stone", -12));
         var ids = Map.of("minecraft:stone", stone, "minecraft:deepslate", deepslate,
                 "minecraft:netherrack", netherrack, "minecraft:end_stone", endStone);
         var disguises = new HiddenBlockDisguises(rules, ids::get);
@@ -46,7 +47,7 @@ class HiddenBlockDisguisesTest {
     @Test
     void fallsBackToConfiguredOverworldForUnmappedDimensions() {
         var blocks = new TileEntityConfig.ReplacementBlocks("minecraft:dirt", "minecraft:stone", 25);
-        var disguises = new HiddenBlockDisguises(Map.of("minecraft:overworld", blocks),
+        var disguises = new HiddenBlockDisguises(Map.of(new NamespacedKey("minecraft:overworld"), blocks),
                 Map.of("minecraft:dirt", 4, "minecraft:stone", 1)::get);
         assertEquals(1, disguises.forDimension(ResourceLocation.minecraft("unknown")).applyAsInt(25));
         assertEquals(4, disguises.forDimension(null).applyAsInt(26));
