@@ -430,9 +430,11 @@ public abstract class AsyncEngine implements Engine {
 
     private boolean attachedToAlwaysVisibleEntityOrSelf(PlayerData player, EntityView<?> view, NettyEntity<?> entity, int currentTick, int worldEpoch) {
         int selfEntityID = player.nettyData().getSelfEntityID();
-        if (!player.nettyData().isSelfEntityID(entity.leashingEntity())
-                && !player.nettyData().isSelfEntityID(entity.vehicleID())
-                && !EntityBypassRegistry.isBypassed(entity.vehicleID())
+        int vehicle = entity.vehicleID();
+        boolean sameVehicle = vehicle != NettyEntity.NO_VEHICLE && vehicle == player.nettyData().getSelfEntity().vehicleID();
+        if (!sameVehicle && !player.nettyData().isSelfEntityID(entity.leashingEntity())
+                && !player.nettyData().isSelfEntityID(vehicle)
+                && !EntityBypassRegistry.isBypassed(vehicle)
                 && !PrimitiveIntArrayList.contains(entity.passengerIDsNoAlloc(), selfEntityID)) {
             return false;
         }

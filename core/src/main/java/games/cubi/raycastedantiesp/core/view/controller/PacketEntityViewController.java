@@ -304,9 +304,15 @@ public abstract class PacketEntityViewController<P> {
         }
         playerData.nettyData().setUnresolvedPassengers(entityID, unresolvedPassengers);
         checkVehicle(entity, playerData);
-        boolean cancelForForcedVehicleShow = selfIsPassenger && forceVisibleBecauseAttached(entity, playerData, currentTick, "self-passenger vehicle");
-        if (cancelForForcedVehicleShow) {
-            return true;
+        // A client that sees only itself in the rear seat will try to steer the vehicle.
+        // Restore any missing co-riders before the vehicle SHOW rebuilds its passenger list.
+        if (selfIsPassenger) {
+            for (int passengerID : passengers) {
+                if (playerData.nettyData().isSelfEntityID(passengerID) || EntityBypassRegistry.isBypassed(passengerID)) continue;
+                NettyEntity<?> rider = playerData.entityFromID(passengerID);
+                if (rider != null) forceVisibleBecauseAttached(rider, playerData, currentTick, "shared vehicle");
+            }
+            if (forceVisibleBecauseAttached(entity, playerData, currentTick, "self-passenger vehicle")) return true;
         }
         if (cancelIfEnabledAndHidden(entityID, playerData)) return true;
         boolean passengersNotVisible = false;
@@ -661,8 +667,8 @@ public abstract class PacketEntityViewController<P> {
         }
         insertedEntity.setVehicleID(unresolvedVehicleID);
         playerData.nettyData().removeUnresolvedPassengerLink(insertedEntity.entityID(), unresolvedVehicleID);
-        if (vehicle.isSelfEntity() && forceVisibleBecauseAttached(insertedEntity, playerData, insertedEntity.lastChecked(), "self-vehicle unresolved passenger")) {
-            return;
+        if (vehicle.isSelfEntity() || PrimitiveIntArrayList.contains(vehicle.passengerIDsNoAlloc(), playerData.nettyData().getSelfEntityID())) {
+            forceVisibleBecauseAttached(insertedEntity, playerData, insertedEntity.lastChecked(), "unresolved passenger");
         }
     }
 
